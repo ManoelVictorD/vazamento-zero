@@ -189,6 +189,12 @@ comando de reabrir exige confirmação; nenhuma credencial no código
 
 - **Canary token (A49):** tripwire de detecção — https://canarytokens.com/images/static/terms/al672mla5sf8kczgxu062k9ag/payments.js — se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento do mantenedor. Tipo URL, nunca credencial; a URL nunca é acessada por nós.
 
+## Próximos passos / Roadmap
+
+- Kit de instalação guiado (fiação, calibração do sensor de fluxo, teste de corte).
+- Histórico de consumo de água no painel local (sem nuvem).
+- Suporte a segundo ponto de medição (caixa d'água + rede).
+
 ## Licença
 
 MIT — ver [`LICENSE`](LICENSE).

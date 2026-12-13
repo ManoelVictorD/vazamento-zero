@@ -1,0 +1,39 @@
+# .gitignore — vazamento-zero
+
+# Dependências (nunca versionadas; `npm ci` recria a partir do lockfile)
+node_modules/
+web/node_modules/
+simulator/node_modules/
+
+# Build gerado (o `api_push.py` NÃO ignora dist/ — apagar antes do push)
+web/dist/
+simulator/dist/
+
+# PlatformIO
+firmware/.pio/
+firmware/.pioenvs/
+firmware/.piolibdeps/
+
+# Credenciais do firmware — NUNCA commitar (ver README)
+firmware/src/secrets.h
+
+# Variáveis de ambiente
+.env
+.env.local
+*.env
+
+# Testes / cobertura
+coverage/
+.nyc_output/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# TypeScript incremental build info
+*.tsbuildinfo

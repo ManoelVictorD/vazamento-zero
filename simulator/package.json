@@ -1,0 +1,18 @@
+{
+  "description": "Simulador do vazamento-zero: detecção de vazamento, corte automático e histórico de consumo (ESP32 + YF-S201 + válvula solenoide).",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=24.24.0"
+  },
+  "name": "vazamento-zero-simulator",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

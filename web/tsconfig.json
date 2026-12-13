@@ -1,0 +1,1 @@
+{"compilerOptions":{"exactOptionalPropertyTypes":true,"lib":["ES2022","DOM","DOM.Iterable"],"module":"ESNext","moduleResolution":"bundler","noEmit":true,"noUncheckedIndexedAccess":true,"noUnusedLocals":true,"noUnusedParameters":true,"strict":true,"target":"ES2022"},"exclude":["node_modules","dist","../simulator/src/*.test.ts"],"include":["src","../simulator/src"]}

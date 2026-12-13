@@ -1,0 +1,330 @@
+# CI do vazamento-zero — testes + build + segurança.
+#
+# IoT/embarcados + site estático, sem back-end. Todas as Actions de
+# terceiros são fixadas por SHA (baseline A17) — os SHAs foram verificados
+# na API do GitHub em 2026-12-07/09/10 nos projetos notas-blindadas,
+# sankey-vivo, cidade-3d e chico-ai e reutilizados aqui; o Dependabot
+# propõe PR quando sai versão nova. O `actions.lock` é verificado no job
+# `lockfile`. Todos os checkouts usam `persist-credentials: false` (zizmor
+# artipacked — A34). Nenhum job usa `continue-on-error: true` nem `|| true`.
+# Node 24.24.0 = mínimo com o patch de segurança de 09/dez/2026 (A32).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Permissões mínimas no nível do workflow: as escritas vivem nos jobs
+# que precisam delas (zizmor: excessive-permissions quando ficam no topo).
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes + lint + build (simulador + web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # histórico completo para o Gitleaks
+          persist-credentials: false
+
+      - name: Setup Node.js 24.24.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: simulator/package-lock.json
+
+      - name: Simulador — instalar, typecheck, testes
+        working-directory: simulator
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Setup Node.js 24.24.0 (web)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web — instalar, typecheck, lint, build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Garantir que dist/ não está commitado
+        run: |
+          if git ls-files | grep -q -E '^(web|simulator)/dist/'; then
+            echo "dist/ está versionado — remova-o (build gerado, não vai ao repo)"
+            exit 1
+          fi
+
+  audit:
+    name: Auditoria de dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24.24.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+
+      - name: npm audit — web (A2)
+        working-directory: web
+        run: |
+          npm ci
+          npm audit --audit-level=high
+      - name: npm audit — simulador (A2)
+        working-directory: simulator
+        run: |
+          npm ci
+          npm audit --audit-level=high
+      - name: Checar lockfiles contra versões comprometidas conhecidas (A36)
+        run: |
+          # Verme ChainDrop/Shai-Hulud (ago/2026) + maliciosos de dez/2026:
+          # nenhum lockfile pode conter essas versões.
+          if grep -E '"(node_modules/)?(flat-cache|file-entry-cache|keyv|cacheable-request|cacheable|cache-manager|furukotest|525ub_mw|dudovemek|string-utils-assistant)"' web/package-lock.json simulator/package-lock.json | grep -E '"version": "(6\.0\.0|6\.1\.24|11\.1\.[67]|13\.0\.20|2\.5\.1|7\.2\.10|4\.6\.9|4\.7\.0)"'; then
+            echo "lockfile contém versão comprometida conhecida (A36)"
+            exit 1
+          fi
+          echo "nenhuma versão comprometida conhecida nos lockfiles"
+
+  gitleaks:
+    name: Gitleaks (histórico completo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Trava A51 (ordem do Manoel, 10/12): um .gitleaks.toml sem [extend]
+      # useDefault = true SUBSTITUI a config padrão por zero regras — o
+      # scan rodaria verde sem detectar nada. Este passo roda ANTES do
+      # scan e REPROVA o CI se a config anular a detecção. Não há
+      # allowlist aqui de propósito: nenhum arquivo versionado contém
+      # segredo — nem falso. Os testes geram os valores hostis em tempo
+      # de execução e nenhum fixture com segredo é commitado.
+      - name: Validar configuração do Gitleaks (trava A51)
+        run: |
+          if [ -f .gitleaks.toml ]; then
+            grep -q '^\[extend\]' .gitleaks.toml || { echo "FALHA (A51): .gitleaks.toml sem [extend] — a detecção seria anulada"; exit 1; }
+            grep -q 'useDefault = true' .gitleaks.toml || { echo "FALHA (A51): .gitleaks.toml sem useDefault = true"; exit 1; }
+          fi
+          echo "configuração do Gitleaks válida (A51): [extend] useDefault = true"
+      - name: Gitleaks detect
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_VERSION: 8.28.0
+
+  trivy:
+    name: Trivy (arquivos + lockfiles)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Trivy fs scan (CRITICAL/HIGH bloqueiam)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          format: sarif
+          output: trivy.sarif
+      - name: Enviar SARIF ao code scanning (A19)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Instalar Semgrep
+        run: pipx install semgrep==1.188.0
+      - name: Semgrep — varredura SAST (ERROR bloqueia) + SARIF
+        run: semgrep scan --config auto --severity ERROR --error --sarif --output semgrep.sarif --exclude node_modules --exclude dist --exclude package-lock.json --exclude coverage --exclude .pio
+      - name: Enviar SARIF ao code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  firmware:
+    name: Firmware ESP32 (PlatformIO build + testes Unity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Python 3.12 (A32)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Instalar PlatformIO
+        run: pip install platformio
+      - name: Testes nativos (Unity — fluxo, vazamento)
+        working-directory: firmware
+        run: pio test -e native
+      - name: Build do firmware ESP32
+        working-directory: firmware
+        run: pio run -e esp32dev
+
+  dependency-review:
+    name: Dependency review (PRs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Dependency review (HIGH/CRITICAL bloqueiam o PR)
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24.24.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: web
+        run: npm ci
+
+      - name: Gerar SBOM (CycloneDX)
+        working-directory: web
+        run: npm sbom --sbom-format cyclonedx > ../sbom.cdx.json
+
+      - name: Publicar SBOM como artefato
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 90
+
+  lockfile:
+    name: Verificar actions.lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Instalar gh actions-lock
+        run: gh extension install github/gh-actions-lock --pin v0.5.1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verificar lockfile
+        run: gh actions-lock --verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  console:
+    name: Console silencioso (A39)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24.24.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependências (npm)
+        working-directory: web
+        run: npm ci
+
+      - name: Build
+        working-directory: web
+        run: npm run build
+
+      # A39 — o console tem que estar TOTALMENTE silencioso (zero
+      # mensagens de qualquer nível). O script sobe o site construído e
+      # o abre no Chrome pré-instalado do runner, pilotado pelo
+      # Playwright (playwright-core, sem baixar navegador — usa o Chrome
+      # do runner; localmente usa o chromium_headless_shell do cache).
+      # O preview liga em 127.0.0.1 explícito: o padrão `localhost` do
+      # Vite pode ligar só no IPv6 e o curl em 127.0.0.1 falha.
+      - name: Console silencioso (A39)
+        working-directory: web
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/vazamento-zero-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill $PREVIEW_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:4173/ && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:4173/
+          node scripts/console-check.mjs --url http://127.0.0.1:4173/
+
+  zizmor:
+    name: Zizmor (auditoria dos workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Auditar workflows com zizmor
+        uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
+        with:
+          inputs: .github/workflows/
+          advanced-security: false
+          online-audits: false

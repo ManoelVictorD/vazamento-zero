@@ -1,0 +1,57 @@
+# Monitoramento de uptime do Vazamento Zero (baseline A28 — gratuito,
+# sem serviço externo). Check horário no GitHub Actions: site 200,
+# HTML com título/CSP/assets e sem frame-ancestors na meta CSP (A39).
+# Falha abre issue de alerta (uma por vez). Sem `uses:` — nada a fixar
+# por SHA (A17); consta no actions.lock com lista vazia.
+name: Monitoramento (uptime)
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Site publicado responde 200
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 https://manoelvictord.github.io/vazamento-zero/)
+          echo "Pages: HTTP $code"
+          test "$code" = "200"
+
+      - name: HTML referencia o app e a CSP
+        run: |
+          html=$(curl -s --max-time 15 https://manoelvictord.github.io/vazamento-zero/)
+          echo "$html" | grep -q 'Vazamento Zero' || { echo "título ausente"; exit 1; }
+          echo "$html" | grep -q 'assets/index-' || { echo "assets do app ausentes"; exit 1; }
+          echo "$html" | grep -q 'Content-Security-Policy' || { echo "CSP via meta ausente"; exit 1; }
+          echo "HTML OK: título + assets + CSP presentes"
+
+      - name: Sem frame-ancestors na meta CSP (baseline A39)
+        run: |
+          html=$(curl -s --max-time 15 https://manoelvictord.github.io/vazamento-zero/)
+          csp=$(echo "$html" | tr '\n' ' ' | grep -o 'http-equiv="Content-Security-Policy"[^>]*' || true)
+          if echo "$csp" | grep -q 'frame-ancestors'; then
+            echo "frame-ancestors presente na meta CSP (A39: console silencioso)"
+            exit 1
+          fi
+          echo "A39 OK: nenhum frame-ancestors na meta CSP"
+
+      - name: Abrir issue de alerta (se ainda não houver uma aberta)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="Monitoramento: Vazamento Zero fora do ar"
+          abertas=$(gh issue list --repo "$GITHUB_REPOSITORY" --search "$titulo in:title state:open" --json number --jq 'length')
+          if [ "$abertas" = "0" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$titulo" --body "O monitoramento horário falhou em $(date -u +%Y-%m-%dT%H:%M:%SZ). Ver o run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Checar GitHub Pages e o workflow Deploy Pages. Fechar quando o site voltar."
+          else
+            echo "Já existe uma issue aberta de alerta — sem duplicar."
+          fi

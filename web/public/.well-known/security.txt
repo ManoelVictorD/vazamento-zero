@@ -1,0 +1,4 @@
+Contact: mailto:victorduarterabelo@gmail.com
+Expires: 2027-12-11T00:00:00.000Z
+Preferred-Languages: pt-BR, en
+Policy: https://github.com/ManoelVictorD/vazamento-zero/blob/main/SECURITY.md

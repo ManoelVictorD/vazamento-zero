@@ -179,10 +179,7 @@ Resumo: nenhum dado sai da casa por padrão; MQTT/webhook só locais;
 comando de reabrir exige confirmação; nenhuma credencial no código
 (`secrets.h` fora do Git); o site é estático, sem requisições externas.
 
-- **Canary token (A49):** tripwire de detecção — geração da URL
-  tentada em 13/12/2026 e recusada pelo serviço canarytokens.org
-  (HTTP 403 na criação); a URL será plantada aqui assim que o serviço
-  aceitar. Nenhuma URL canary foi acessada.
+- **Canary token (A49):** tripwire de detecção — https://canarytokens.com/images/static/terms/al672mla5sf8kczgxu062k9ag/payments.js — se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento do mantenedor. Tipo URL, nunca credencial; a URL nunca é acessada por nós.
 
 ## Licença
 

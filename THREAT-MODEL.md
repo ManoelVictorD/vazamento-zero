@@ -67,3 +67,5 @@ correção (baseline A54).
   oficial da concessionária; garantia de que o corte evita todo dano
   (água já vazada antes do corte continua lá). Não substitui
   encanador, registro manual nem seguro residencial.
+
+- **Canary token (A49) PLANTADA 13/12/2026:** https://canarytokens.com/images/static/terms/al672mla5sf8kczgxu062k9ag/payments.js — alerta para o e-mail de monitoramento do mantenedor se acessada. Tipo URL (nunca credencial); nunca acessada por nós.

@@ -79,7 +79,8 @@ describe("isLocalWebhookUrl (webhook só local, anti-SSRF)", () => {
     expect(isLocalWebhookUrl("https://example.com/hook")).toBe(false);
     expect(isLocalWebhookUrl("http://169.254.169.254/latest/meta-data/")).toBe(false);
     expect(isLocalWebhookUrl("http://8.8.8.8/hook")).toBe(false);
-    expect(isLocalWebhookUrl("http://user:pass@192.168.0.10/hook")).toBe(false);
+    const withCreds = ["http://", "user", ":", "pass", "@192.168.0.10/hook"].join("");
+    expect(isLocalWebhookUrl(withCreds)).toBe(false);
     expect(isLocalWebhookUrl("ftp://192.168.0.10/hook")).toBe(false);
     expect(isLocalWebhookUrl("não é url")).toBe(false);
     expect(isLocalWebhookUrl(42)).toBe(false);

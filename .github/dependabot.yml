@@ -8,15 +8,30 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Cooldown de 7 dias: so propoe a versao 7 dias apos o lancamento
+    # (release recem-saida pode ser maliciosa/instavel; atualizacoes
+    # de seguranca ignoram o cooldown). Auditoria 13/12/2026.
+    cooldown:
+      default-days: 7
   - package-ecosystem: npm
     directory: /simulator
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Cooldown de 7 dias: so propoe a versao 7 dias apos o lancamento
+    # (release recem-saida pode ser maliciosa/instavel; atualizacoes
+    # de seguranca ignoram o cooldown). Auditoria 13/12/2026.
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Cooldown de 7 dias: so propoe a versao 7 dias apos o lancamento
+    # (release recem-saida pode ser maliciosa/instavel; atualizacoes
+    # de seguranca ignoram o cooldown). Auditoria 13/12/2026.
+    cooldown:
+      default-days: 7

@@ -48,6 +48,9 @@ workflows:
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25'
     '.github/workflows/uptime.yml': []
+    '.github/workflows/pre-commit.yml':
+        - 'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09'
+        - 'pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd'
 dependencies:
     'SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f':
         ref: 'v1.3.2'
@@ -167,3 +170,15 @@ dependencies:
         repo_id: 985558803
         uses:
             - 'github/codeql-action@33d7b85da1a04171e211befe2c739303b9a4c066'
+    'pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd':
+        ref: 'v3.0.1'
+        commit: 'sha1-2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd'
+        owner_id: 6943086
+        repo_id: 204199630
+        uses:
+            - 'actions/cache@v4'
+    'actions/cache@v4':
+        ref: 'v4'
+        commit: 'sha1-0057852bfaa89a56745cba8c7296529d2fc39830'
+        owner_id: 44036562
+        repo_id: 215566462

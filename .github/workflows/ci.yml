@@ -191,7 +191,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar PlatformIO
-        run: pip install platformio
+        # pipx com versao exata (A17/Scorecard PinnedDependencies):
+        # `pip install` sem hash e marcado como nao-fixado.
+        run: pipx install platformio==6.2.0
       - name: Testes nativos (Unity — fluxo, vazamento)
         working-directory: firmware
         run: pio test -e native
@@ -328,3 +330,47 @@ jobs:
           inputs: .github/workflows/
           advanced-security: false
           online-audits: false
+
+  codeql:
+    name: CodeQL (security-extended)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Inicializar CodeQL (security-extended)
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - name: Analisar com CodeQL
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          category: "/language:javascript-typescript"
+
+  fuzz:
+    name: Fuzzing (A46)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Setup Node.js 24.24.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: simulator/package-lock.json
+      - name: Instalar dependencias do simulador
+        working-directory: simulator
+        run: npm ci
+      - name: Fuzzing das funcoes puras (entradas hostis, seed fixo)
+        working-directory: simulator
+        run: npm run fuzz

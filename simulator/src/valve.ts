@@ -13,6 +13,13 @@
 // - Fechamento manual (viagem) também exige confirmação para reabrir.
 // - Perda de energia: estado SEM_ENERGIA, válvula fechada; ao voltar,
 //   exige confirmação manual (não reabre no escuro).
+// - Boot/reboot: NASCE FECHADA_MANUAL (auditoria 13/12). Corte por
+//   vazamento seguido de oscilação de energia nunca reabre a água
+//   sobre o vazamento: quem volta confirma (botão 3 s / confirm).
+//   O simulador abre explicitamente na construção do motor — ele
+//   representa a casa já conferida, não o boot do hardware.
+// - Falha persistente do sensor fecha (fail-closed): sensor em curto
+//   não pode virar "fluxo zero, tudo bem" com a válvula aberta.
 // Espelha firmware/src/valve.h.
 
 import type { LeakState } from "./leak.js";
@@ -31,7 +38,8 @@ export interface ValveEvent {
     | "bypass-start"
     | "bypass-expired"
     | "power-loss"
-    | "power-restored";
+    | "power-restored"
+    | "sensor-fault-close";
   from: ValveState;
   to: ValveState;
   reason: string;
@@ -42,7 +50,7 @@ export const MAX_BYPASS_MINUTES = 240;
 export const REOPEN_COOLDOWN_MS = 60_000;
 
 export class ValveController {
-  private state: ValveState = "ABERTA";
+  private state: ValveState = "FECHADA_MANUAL";
   private cutAtMs: number | null = null;
   private bypassUntilMs: number | null = null;
   private lastReason = "";
@@ -79,6 +87,18 @@ export class ValveController {
     if (this.state !== "ABERTA") return null;
     if (this.bypassActive(nowMs)) return null; // bypass consciente do morador
     return this.transition("FECHADA_CORTE", "cut", `corte automático: ${leak}`, nowMs);
+  }
+
+  /** Falha persistente do sensor: fecha e exige confirmação p/ reabrir. */
+  sensorFaultClose(nowMs: number): ValveEvent | null {
+    if (this.state !== "ABERTA") return null;
+    this.bypassUntilMs = null;
+    return this.transition(
+      "FECHADA_MANUAL",
+      "sensor-fault-close",
+      "falha persistente do sensor de fluxo: fechada por segurança",
+      nowMs,
+    );
   }
 
   manualClose(nowMs: number): ValveEvent | null {

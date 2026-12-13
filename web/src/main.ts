@@ -36,6 +36,10 @@ let playing = false;
 let playTimer: number | null = null;
 let lastFlow = 0;
 let notice = "";
+// Vazão manual do slider: vive fora do DOM para o render (a cada
+// 250 ms no play) não zerar o slider nem roubar o foco (auditoria
+// 13/12 — acessibilidade).
+let manualFlow = 0;
 
 function resetEngine(): void {
   engine = new CasaEngine();
@@ -43,6 +47,7 @@ function resetEngine(): void {
   engine.detector.setAbsenceMode(scenario.absenceMode);
   lastFlow = 0;
   notice = "";
+  manualFlow = 0;
 }
 resetEngine();
 
@@ -144,6 +149,13 @@ function chartSvg(): SVGSVGElement {
 
 function render(): void {
   if (app === null) return;
+  // Com o slider ou a tarifa em uso, o render espera: recriar o DOM
+  // no meio do arraste/digitação perde foco e estado. O blur/change
+  // desses campos chama render() de novo.
+  const active = document.activeElement;
+  const activeKey =
+    active instanceof HTMLElement ? active.dataset.focusKey : undefined;
+  if (activeKey === "slider" || activeKey === "tarifa") return;
   app.replaceChildren();
   const scenario = scenarioByKey(scenarioKey);
   const leak = engine.detector.current;
@@ -210,6 +222,7 @@ function render(): void {
   for (const s of SCENARIOS) {
     const btn = el("button", s.label, s.key === scenarioKey ? "active" : "secondary");
     btn.type = "button";
+    btn.dataset.focusKey = `cenario-${s.key}`;
     btn.addEventListener("click", () => {
       scenarioKey = s.key;
       setPlayingSilent();
@@ -222,6 +235,7 @@ function render(): void {
   const timeRow = el("div", undefined, "btn-row");
   const playBtn = el("button", playing ? "Pausar" : "▶ Rodar (1 min a cada 0,25 s)");
   playBtn.type = "button";
+  playBtn.dataset.focusKey = "play";
   playBtn.addEventListener("click", () => setPlaying(!playing));
   timeRow.append(playBtn);
   for (const [label, minutes] of [
@@ -232,11 +246,13 @@ function render(): void {
   ] as Array<[string, number]>) {
     const btn = el("button", label, "secondary");
     btn.type = "button";
+    btn.dataset.focusKey = `avancar-${label}`;
     btn.addEventListener("click", () => advance(minutes));
     timeRow.append(btn);
   }
   const resetBtn = el("button", "Reiniciar", "secondary");
   resetBtn.type = "button";
+  resetBtn.dataset.focusKey = "reiniciar";
   resetBtn.addEventListener("click", () => {
     setPlayingSilent();
     resetEngine();
@@ -245,25 +261,34 @@ function render(): void {
   timeRow.append(resetBtn);
   simCard.append(timeRow);
 
-  const flowLabel = el("label", "Vazão manual (sobrepõe o cenário): 0,0 L/min", "field");
+  const flowLabel = el(
+    "label",
+    manualFlow > 0
+      ? `Vazão manual (sobrepõe o cenário): ${manualFlow.toFixed(1)} L/min`
+      : "Vazão manual desligada (vale o cenário)",
+    "field",
+  );
   const slider = document.createElement("input");
   slider.type = "range";
   slider.min = "0";
   slider.max = "20";
   slider.step = "0.1";
-  slider.value = "0";
+  slider.value = String(manualFlow);
+  slider.dataset.focusKey = "slider";
   slider.setAttribute("aria-label", "Vazão manual em litros por minuto");
   slider.addEventListener("input", () => {
     const v = Number(slider.value);
+    manualFlow = Number.isFinite(v) && v > 0 ? v : 0;
     flowLabel.firstChild?.replaceWith(
       document.createTextNode(
-        v > 0
-          ? `Vazão manual (sobrepõe o cenário): ${v.toFixed(1)} L/min`
+        manualFlow > 0
+          ? `Vazão manual (sobrepõe o cenário): ${manualFlow.toFixed(1)} L/min`
           : "Vazão manual desligada (vale o cenário)",
       ),
     );
-    engine.setManualFlow(v > 0 ? v : null);
+    engine.setManualFlow(manualFlow > 0 ? manualFlow : null);
   });
+  slider.addEventListener("blur", () => render());
   flowLabel.append(slider);
   simCard.append(
     flowLabel,
@@ -296,6 +321,7 @@ function render(): void {
   const valveRow = el("div", undefined, "btn-row");
   const closeBtn = el("button", "Fechar agora (manual)", "danger");
   closeBtn.type = "button";
+  closeBtn.dataset.focusKey = "fechar";
   closeBtn.addEventListener("click", () => {
     engine.manualClose();
     notice = "Válvula fechada manualmente. Reabra só depois de conferir a casa.";
@@ -303,6 +329,7 @@ function render(): void {
   });
   const reopenBtn = el("button", "Conferi a casa — reabrir");
   reopenBtn.type = "button";
+  reopenBtn.dataset.focusKey = "reabrir";
   reopenBtn.addEventListener("click", () => {
     const r = engine.reopen(true);
     notice = r.ok
@@ -312,6 +339,7 @@ function render(): void {
   });
   const bypassBtn = el("button", "Bypass 60 min (irrigação)", "secondary");
   bypassBtn.type = "button";
+  bypassBtn.dataset.focusKey = "bypass";
   bypassBtn.addEventListener("click", () => {
     const r = engine.startBypass(60);
     notice = r.ok
@@ -325,6 +353,7 @@ function render(): void {
     engine.detector.absenceMode ? "active" : "secondary",
   );
   absenceBtn.type = "button";
+  absenceBtn.dataset.focusKey = "ausencia";
   absenceBtn.addEventListener("click", () => {
     engine.detector.setAbsenceMode(!engine.detector.absenceMode);
     notice = engine.detector.absenceMode
@@ -341,11 +370,15 @@ function render(): void {
   tariffInput.min = "0";
   tariffInput.step = "0.5";
   tariffInput.value = String(tariff);
+  tariffInput.dataset.focusKey = "tarifa";
+  tariffInput.setAttribute("aria-label", "Tarifa em reais por metro cúbico");
   tariffInput.addEventListener("change", () => {
     const v = Number(tariffInput.value);
     tariff = Number.isFinite(v) && v >= 0 ? v : EXAMPLE_TARIFF_BRL_M3;
+    tariffInput.blur();
     render();
   });
+  tariffInput.addEventListener("blur", () => render());
   tariffLabel.append(tariffInput);
   valveCard.append(tariffLabel);
   grid.append(valveCard);
@@ -440,6 +473,12 @@ function render(): void {
     ),
   );
   app.append(wrap);
+  // Devolve o foco a quem estava com ele antes do render (botões):
+  // o play recria o DOM a cada 250 ms e o foco não pode sumir.
+  if (activeKey !== undefined) {
+    const target = app.querySelector<HTMLElement>(`[data-focus-key="${activeKey}"]`);
+    target?.focus({ preventScroll: true });
+  }
 }
 
 function setPlayingSilent(): void {

@@ -34,9 +34,13 @@ fechada, instalados depois do registro geral. Nenhum uso normal de água
   travado ou fio cortado fecham a água. O erro seguro é ficar sem água,
   nunca alagar. Reabertura após corte exige confirmação manual (botão
   físico por 3 s ou comando com `confirm:true`) — nunca reabre sozinha
-  porque "o fluxo parou" (parou porque fechou).
+  porque "o fluxo parou" (parou porque fechou). **A cada boot/reboot
+  ela nasce fechada** e espera essa confirmação: corte por vazamento
+  seguido de oscilação de energia nunca reabre a água sobre o
+  vazamento. Falha persistente do sensor também alerta e fecha.
 - **Uso legítimo longo** — bypass temporário (irrigação, encher caixa)
-  suspende o corte por até 4 h e expira sozinho.
+  suspende o corte por até 4 h e expira sozinho; se expirar com
+  vazamento em curso, corta na expiração.
 - **Alerta local** — buzzer + LED na hora; MQTT e webhook **locais**
   (Home Assistant, Mosquitto, ntfy self-hosted) quando configurados. A
   detecção e o corte **não dependem de rede nem de nuvem**.
@@ -110,7 +114,7 @@ Registro geral ──► YF-S201 ──► Válvula solenoide NC ──► casa
 ```bash
 cd simulator
 npm ci
-npm test        # 69 testes (vitest), incluindo fuzz
+npm test        # 81 testes (vitest), incluindo fuzz
 npm run typecheck
 ```
 
@@ -119,15 +123,19 @@ npm run typecheck
 ```bash
 cd firmware
 cp src/secrets.h.example src/secrets.h   # preencha Wi-Fi/MQTT locais
-pio test -e native    # 22 testes Unity, sem hardware
+pio test -e native    # 35 testes Unity, sem hardware
 pio run -e esp32dev   # build do firmware
 pio run -e esp32dev -t upload   # grava no ESP32
 ```
 
-Comandos MQTT (tópico `vazamento-zero/comando`, broker local):
+Comandos MQTT (tópico `vazamento-zero/comando`):
 `{"action":"fechar"}`, `{"action":"abrir","confirm":true}`,
 `{"action":"bypass","minutes":60}`, `{"action":"ausencia","on":true}`.
-Abrir sem confirmação é recusado pelo firmware.
+O parser é JSON estrito: abrir sem confirmação, campo extra ou lixo
+são recusados. O broker precisa de **usuário/senha** (sem credencial
+o firmware nem conecta); para broker fora da rede local, ative
+`MQTT_USE_TLS` + `MQTT_CA_CERT` em `secrets.h` (TLS real, porta
+8883 — sem CA ele recusa, nunca TLS inseguro).
 
 ## Limites honestos
 
@@ -159,12 +167,12 @@ docs/        arquitetura, fiação e segurança elétrica/água
 
 | Suíte | Testes | Comando |
 |---|---|---|
-| Simulador (vitest + fuzz) | 69 | `cd simulator && npm test` |
-| Firmware (Unity) | 22 | `cd firmware && pio test -e native` |
+| Simulador (vitest + fuzz) | 81 | `cd simulator && npm test` |
+| Firmware (Unity) | 35 | `cd firmware && pio test -e native` |
 | Build ESP32 | — | `cd firmware && pio run -e esp32dev` |
 | Web (typecheck + lint + build) | — | `cd web && npm run typecheck && npm run lint && npm run build` |
 | Console silencioso (A39) | 0 mensagens | `cd web && npm run console-check` |
-| **Total** | **91** | |
+| **Total** | **116** | |
 
 CI (GitHub Actions): testes + lint + build, build ESP32 (PlatformIO),
 auditoria de dependências, Gitleaks (histórico completo), TruffleHog

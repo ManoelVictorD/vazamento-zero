@@ -89,3 +89,40 @@ describe("cenários de 1 dia", () => {
     }
   });
 });
+
+describe("auditoria 13/12 — bypass, reabertura e calendário", () => {
+  it("bypass que expira com vazamento em curso corta na expiração", () => {
+    const e = new CasaEngine();
+    expect(e.startBypass(60).ok).toBe(true);
+    // 1,8 L/min: transição FLUXO_CONTINUO aos 30 min, dentro do bypass.
+    e.stepMinutes(() => 1.8, 45);
+    expect(e.detector.current).toBe("FLUXO_CONTINUO");
+    expect(e.valve.isOpen).toBe(true); // bypass consciente ainda vale
+    e.stepMinutes(() => 1.8, 20); // bypass expira aos 60 min
+    expect(e.valve.current).toBe("FECHADA_CORTE");
+    expect(e.events.some((ev) => ev.kind === "cut")).toBe(true);
+  });
+
+  it("reabrir com vazamento ainda ativo fecha de novo na hora", () => {
+    const e = new CasaEngine();
+    e.startBypass(120);
+    e.stepMinutes(() => 1.8, 35);
+    expect(e.detector.current).toBe("FLUXO_CONTINUO");
+    e.manualClose();
+    const r = e.reopen(true);
+    expect(r.ok).toBe(false);
+    expect(e.valve.isOpen).toBe(false);
+  });
+
+  it("dateKey avança o calendário real, sem travar no dia 28", () => {
+    const e = new CasaEngine();
+    e.day = 28;
+    expect(e.dateKey).toBe("2026-12-28");
+    e.day = 31;
+    expect(e.dateKey).toBe("2026-12-31");
+    e.day = 32;
+    expect(e.dateKey).toBe("2027-01-01");
+    e.day = 62;
+    expect(e.dateKey).toBe("2027-01-31");
+  });
+});

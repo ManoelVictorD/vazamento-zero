@@ -50,20 +50,25 @@ class LeakDetector {
   // funcionar com feed de 1 s (firmware) ou de 1 min (testes).
   bool Feed(float flow_l_min, uint16_t minute_of_day, uint32_t now_ms);
   LeakState state() const { return state_; }
-  uint32_t continuous_minutes() const { return continuous_ms_ / 60000; }
+  uint32_t continuous_minutes() const { return continuous_.acc_ms / 60000; }
   void SetAbsenceMode(bool on);
 
  private:
+  // Um acumulador por limiar (auditoria 13/12): gotejo não alimenta
+  // fluxo contínuo nem vice-versa. `below_ms` é a graça do mergulho
+  // curto (quantização do sensor) antes de zerar.
+  struct TrackState {
+    bool has = false;
+    uint32_t acc_ms = 0;
+    uint32_t below_ms = 0;
+  };
   LeakConfig config_;
   LeakState state_ = LeakState::kOk;
-  bool has_continuous_ = false;
-  uint32_t continuous_ms_ = 0;
-  bool has_night_ = false;
-  uint32_t night_ms_ = 0;
-  bool has_burst_ = false;
-  uint32_t burst_ms_ = 0;
-  bool has_absence_ = false;
-  uint32_t absence_ms_ = 0;
+  TrackState continuous_;
+  TrackState drip_;
+  TrackState night_;
+  TrackState burst_;
+  TrackState absence_;
   uint32_t last_feed_ms_ = 0;
   bool has_last_feed_ = false;
 };

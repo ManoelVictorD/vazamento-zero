@@ -15,6 +15,15 @@
 // - GOTEJAMENTO: vazão miúda (0,05–0,5 L/min) contínua por 2 h.
 //   Alerta, sem corte por padrão.
 //
+// Cada limiar tem acumulador PRÓPRIO (auditoria 13/12): gotejo por
+// 31 min não vira "fluxo contínuo" quando a vazão sobe por 1 min, e
+// microvazamento noturno não alimenta o gotejamento nem vice-versa.
+// Tolerância de quantização: a janela de 10 s do YF-S201 oscila em
+// torno do limiar miúdo (gotejo de 0,05 lê 0,040–0,053); leituras até
+// 25% abaixo do limiar miúdo ainda contam, e um mergulho curto
+// (< 30 s) abaixo disso segura o acumulador em vez de zerá-lo. Pausa
+// de verdade (>= 30 s sem fluxo) zera — uso normal continua livre.
+//
 // O relógio é injetado (nowMs + minuto do dia) para ser testável sem
 // timers. Um evento por transição — nunca alerta repetido a cada leitura.
 // Espelha firmware/src/leak.h: se um mudar, o outro muda junto.
@@ -150,17 +159,26 @@ export function leakAction(state: LeakState): string {
   }
 }
 
+/** Um acumulador por limiar, com graça para mergulho curto. */
+interface TrackState {
+  has: boolean;
+  accMin: number;
+  belowMin: number;
+}
+
+/** Mergulho abaixo do limiar por menos que isto não zera o acumulador. */
+const DIP_GRACE_MIN = 0.5;
+/** Fração do limiar miúdo que ainda conta (quantização do sensor). */
+const LOW_FLOW_TOLERANCE = 0.75;
+
 export class LeakDetector {
   private config: LeakConfig;
   private state: LeakState = "SEM_VAZAMENTO";
-  private continuousMin = 0;
-  private hasContinuous = false;
-  private nightMin = 0;
-  private hasNight = false;
-  private burstMin = 0;
-  private hasBurst = false;
-  private absenceMin = 0;
-  private hasAbsence = false;
+  private continuous: TrackState = { has: false, accMin: 0, belowMin: 0 };
+  private drip: TrackState = { has: false, accMin: 0, belowMin: 0 };
+  private night: TrackState = { has: false, accMin: 0, belowMin: 0 };
+  private burst: TrackState = { has: false, accMin: 0, belowMin: 0 };
+  private absence: TrackState = { has: false, accMin: 0, belowMin: 0 };
   private lastFeedMs: number | null = null;
 
   constructor(config: LeakConfig = DEFAULT_LEAK_CONFIG) {
@@ -175,7 +193,7 @@ export class LeakDetector {
   }
 
   get continuousMinutes(): number {
-    return this.continuousMin;
+    return this.continuous.accMin;
   }
 
   get absenceMode(): boolean {
@@ -185,8 +203,7 @@ export class LeakDetector {
   setAbsenceMode(on: boolean): void {
     this.config.absenceMode = on === true;
     if (!this.config.absenceMode) {
-      this.hasAbsence = false;
-      this.absenceMin = 0;
+      this.absence = { has: false, accMin: 0, belowMin: 0 };
     }
   }
 
@@ -211,35 +228,43 @@ export class LeakDetector {
     this.lastFeedMs = now;
     const c = this.config;
 
-    const track = (active: boolean, has: boolean, acc: number): [boolean, number] =>
-      active ? [true, has ? acc + dtMin : 0] : [false, 0];
+    // `weak` = dentro da tolerância de quantização: conta igual.
+    // Abaixo disso, a graça segura o acumulador por DIP_GRACE_MIN.
+    const track = (t: TrackState, strong: boolean, weak: boolean): void => {
+      if (strong || weak) {
+        t.accMin = t.has ? t.accMin + dtMin : 0;
+        t.has = true;
+        t.belowMin = 0;
+      } else if (t.has) {
+        t.belowMin += dtMin;
+        if (t.belowMin > DIP_GRACE_MIN) {
+          t.has = false;
+          t.accMin = 0;
+          t.belowMin = 0;
+        }
+      }
+    };
+    const low = (threshold: number) => flow >= threshold * LOW_FLOW_TOLERANCE;
 
-    [this.hasContinuous, this.continuousMin] = track(
-      flow >= c.dripMinFlowLMin,
-      this.hasContinuous,
-      this.continuousMin,
-    );
+    track(this.continuous, flow >= c.minFlowLMin, flow >= c.minFlowLMin * 0.9);
+    track(this.drip, flow >= c.dripMinFlowLMin, low(c.dripMinFlowLMin));
     const inNight = minute >= c.nightStartMin && minute < c.nightEndMin;
-    [this.hasNight, this.nightMin] = track(
-      inNight && flow >= c.nightMinFlowLMin,
-      this.hasNight,
-      this.nightMin,
-    );
-    [this.hasBurst, this.burstMin] = track(flow >= c.burstFlowLMin, this.hasBurst, this.burstMin);
-    [this.hasAbsence, this.absenceMin] = track(
+    track(this.night, inNight && flow >= c.nightMinFlowLMin, inNight && low(c.nightMinFlowLMin));
+    track(this.burst, flow >= c.burstFlowLMin, false);
+    track(
+      this.absence,
       c.absenceMode && flow >= c.absenceMinFlowLMin,
-      this.hasAbsence,
-      this.absenceMin,
+      c.absenceMode && low(c.absenceMinFlowLMin),
     );
 
     let next: LeakState = "SEM_VAZAMENTO";
-    if (this.hasBurst && this.burstMin >= c.burstMinutes) next = "ROMPIMENTO";
-    else if (this.hasAbsence && this.absenceMin >= c.absenceMinutes) next = "AUSENCIA";
-    else if (this.continuousMin >= c.continuousMinutes && flow >= c.minFlowLMin)
+    if (this.burst.has && this.burst.accMin >= c.burstMinutes) next = "ROMPIMENTO";
+    else if (this.absence.has && this.absence.accMin >= c.absenceMinutes) next = "AUSENCIA";
+    else if (this.continuous.has && this.continuous.accMin >= c.continuousMinutes)
       next = "FLUXO_CONTINUO";
-    else if (this.hasNight && this.nightMin >= c.nightMinutes) next = "MICROVAZAMENTO_NOTURNO";
-    else if (this.continuousMin >= c.dripMinutes && flow >= c.dripMinFlowLMin)
-      next = "GOTEJAMENTO";
+    else if (this.night.has && this.night.accMin >= c.nightMinutes)
+      next = "MICROVAZAMENTO_NOTURNO";
+    else if (this.drip.has && this.drip.accMin >= c.dripMinutes) next = "GOTEJAMENTO";
 
     if (next !== this.state) {
       const from = this.state;
@@ -248,7 +273,7 @@ export class LeakDetector {
         type: next === "SEM_VAZAMENTO" ? "cleared" : "leak",
         from,
         to: next,
-        continuousMin: this.continuousMin,
+        continuousMin: this.continuous.accMin,
         flowLMin: flow,
         shouldCut: this.shouldCut(next),
         at: now,

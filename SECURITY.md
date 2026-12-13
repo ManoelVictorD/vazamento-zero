@@ -13,15 +13,21 @@ Resposta alvo: confirmação em até 7 dias.
   MQTT e sem nuvem, a proteção continua (buzzer, LED e válvula).
 - **Fail-safe físico:** válvula solenoide normalmente fechada —
   energizada abre, sem energia fecha por mola. O pino do MOSFET nasce
-  em LOW no boot e só abre após autoteste de configuração.
+  em LOW e a válvula nasce fechada a cada boot/reboot, só abrindo com
+  confirmação humana — oscilação de energia após um corte nunca
+  reabre a água sobre o vazamento. Falha persistente do sensor
+  também alerta e fecha.
 - **Reabertura exige confirmação:** botão físico por 3 s ou comando
   MQTT `{"action":"abrir","confirm":true}`. Comando sem confirmação é
   recusado no parser (simulador) e no firmware — defesa em profundidade.
 - **Rede só local:** MQTT pensado para broker na rede da casa
-  (Mosquitto/Home Assistant). Webhook só aceita endereço local
-  (192.168/16, 10/8, 172.16/12, localhost, .local) — URL pública e
-  link-local (169.254/16, metadados de nuvem) são recusados (anti-SSRF).
-  Nunca exponha MQTT aberto na internet; broker remoto só com TLS.
+  (Mosquitto/Home Assistant) e exige usuário/senha — sem credencial
+  o firmware nem conecta. Broker remoto só com TLS real
+  (`MQTT_USE_TLS` + `MQTT_CA_CERT`, porta 8883; sem CA, recusa).
+  Webhook só aceita endereço local validado por parse de host
+  (192.168/16, 10/8, 172.16/12, localhost, .local) — URL pública,
+  userinfo e link-local (169.254/16, metadados de nuvem) são
+  recusados (anti-SSRF), sem seguir redirect.
 - **Nenhuma credencial no código:** Wi-Fi/MQTT vivem em
   `firmware/src/secrets.h`, fora do Git (`.gitignore`), gerado do
   `secrets.h.example`. Sem ele, o firmware funciona só localmente.

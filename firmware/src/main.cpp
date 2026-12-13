@@ -9,16 +9,32 @@
 // SEGURANÇA (ler antes de ligar — docs/fiacao.md):
 // - A decisão é LOCAL: sem Wi-Fi/MQTT a detecção e o corte funcionam.
 // - Fail-safe: válvula normalmente fechada — sem energia, fecha por
-//   mola. O pino do MOSFET nasce em LOW (fechada) e só abre após o
-//   autoteste do boot. Reabertura após corte exige botão físico
-//   pressionado por 3 s (confirmação) ou comando MQTT com confirm.
+//   mola. O pino do MOSFET nasce em LOW (fechada) e a válvula NASCE
+//   FECHADA a cada boot/reboot: corte por vazamento seguido de
+//   oscilação de energia nunca reabre a água sobre o vazamento.
+//   Reabrir exige botão físico por 3 s ou comando MQTT com confirm
+//   (decisão da auditoria 13/12, sem persistência em NVS: na dúvida,
+//   fechada até um humano conferir a casa).
+// - Bypass que expira com vazamento em curso corta na expiração, e
+//   reabrir com vazamento ainda ativo fecha de novo na hora: o estado
+//   do detector é reavaliado a cada segundo, não só na transição.
+// - Falha persistente do sensor alerta (buzzer/LED/log/MQTT) e fecha
+//   a válvula: sensor em curto não vira "fluxo zero, tudo bem".
 // - Água e eletricidade: válvula 12 V DC (nunca 127/220 V na tubulação),
 //   fonte isolada, ESP32 longe de respingo, caixa IP65. Instalação
 //   hidráulica é trabalho de encanador — isto não o substitui, nem
 //   substitui seguro residencial.
 // - Nenhuma credencial no código: secrets.h (nunca commitado).
-// - Comando MQTT de abrir sem "confirm":true é recusado.
-// - Webhook só para endereço local (192.168/10/172.16-31/localhost).
+// - MQTT exige usuário/senha do broker; TLS opcional real
+//   (MQTT_USE_TLS + MQTT_CA_CERT em secrets.h) para broker fora da
+//   rede local. Sem credencial, o firmware nem tenta conectar —
+//   quem está na LAN não publica comando de reabrir.
+// - Comando MQTT é JSON estrito (guard.cpp); abrir sem
+//   "confirm":true é recusado. Webhook só para endereço local
+//   validado por parse de host (guard.cpp), sem seguir redirect.
+// - Wi-Fi e buzzer não bloqueiam o loop; o elapsed de cada leitura é
+//   o tempo real decorrido, então bloqueio de rede não vira pico
+//   falso de vazão nem atrasa a detecção.
 //
 // Pinos (docs/fiacao.md):
 //   YF-S201 sinal -> GPIO 34 | MOSFET da válvula -> GPIO 26
@@ -29,11 +45,13 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 #include <WiFiClient.h>
+#include <WiFiClientSecure.h>
 
 #include <cstdio>
 #include <cstring>
 
 #include "flow.h"
+#include "guard.h"
 #include "leak.h"
 #include "valve.h"
 
@@ -46,8 +64,20 @@
 #define MQTT_PORT 1883
 #define MQTT_USER ""
 #define MQTT_PASSWORD ""
+#define MQTT_USE_TLS 0
+#define MQTT_CA_CERT ""
 #define ALERT_WEBHOOK_URL ""
+#define WEBHOOK_CA_CERT ""
 #define DEVICE_NAME "casa"
+#endif
+#ifndef MQTT_USE_TLS
+#define MQTT_USE_TLS 0
+#endif
+#ifndef MQTT_CA_CERT
+#define MQTT_CA_CERT ""
+#endif
+#ifndef WEBHOOK_CA_CERT
+#define WEBHOOK_CA_CERT ""
 #endif
 
 using namespace vazamentozero;
@@ -65,8 +95,13 @@ static constexpr const char* kTopicCommand = "vazamento-zero/comando";
 static constexpr unsigned long kTelemetryIntervalMs = 60UL * 1000UL;
 static constexpr unsigned long kBuzzerRepeatMs = 30000UL;
 static constexpr unsigned long kButtonConfirmMs = 3000UL;
+static constexpr unsigned long kWifiRetryMs = 60000UL;
+static constexpr unsigned long kMqttRetryMs = 30000UL;
+// Segundos seguidos de leitura impossível até fechar por falha do sensor.
+static constexpr uint8_t kSensorFaultCloseStreak = 5;
 
 static WiFiClient wifi_client;
+static WiFiClientSecure wifi_client_secure;
 static PubSubClient mqtt_client(wifi_client);
 static FlowMeter meter;
 static LeakDetector detector;
@@ -77,6 +112,18 @@ static unsigned long last_buzzer_ms = 0;
 static unsigned long last_second_ms = 0;
 static unsigned long button_since_ms = 0;
 static bool button_was_down = false;
+static bool wifi_started = false;
+static bool ntp_configured = false;
+static unsigned long last_wifi_begin_ms = 0;
+static unsigned long last_mqtt_attempt_ms = 0;
+static bool mqtt_config_warned = false;
+static uint8_t sensor_fault_streak = 0;
+static bool sensor_fault_alerted = false;
+
+// Buzzer não-bloqueante: padrão agendado, loop continua detectando.
+static uint16_t buzzer_freq_hz = 0;
+static uint8_t buzzer_beeps_left = 0;
+static unsigned long buzzer_next_ms = 0;
 
 static void IRAM_ATTR OnFlowPulse() { pulse_count_isr++; }
 
@@ -104,56 +151,50 @@ static const char* ValveName(ValveState s) {
 // energizar (HIGH) abre; qualquer outro estado mantém LOW (fechada).
 static void ApplyValve() {
   digitalWrite(kPinValveMosfet, valve.energized() ? HIGH : LOW);
-  const bool ok = valve.is_open() && detector.state() == LeakState::kOk;
+  const bool ok = valve.is_open() && detector.state() == LeakState::kOk &&
+                  meter.state() == MeterState::kNormal;
   digitalWrite(kPinLedGreen, ok ? HIGH : LOW);
   digitalWrite(kPinLedRed, ok ? LOW : HIGH);
 }
 
-static void Beep(uint16_t freq_hz, uint16_t ms) {
-  tone(kPinBuzzer, freq_hz, ms);
-  delay(ms + 80);
+static void StartBuzzer(uint16_t freq_hz, uint8_t beeps, unsigned long now) {
+  buzzer_freq_hz = freq_hz;
+  buzzer_beeps_left = beeps;
+  buzzer_next_ms = now;
 }
 
-static void BuzzerPattern(LeakState state) {
+static void ProcessBuzzer(unsigned long now) {
+  if (buzzer_beeps_left == 0 || now < buzzer_next_ms) return;
+  tone(kPinBuzzer, buzzer_freq_hz, 180);
+  buzzer_beeps_left--;
+  buzzer_next_ms = now + 260;
+}
+
+static void BuzzerPattern(LeakState state, unsigned long now) {
   switch (state) {
     case LeakState::kBurst:
     case LeakState::kContinuous:
     case LeakState::kAbsence:
-      Beep(660, 180);
-      Beep(660, 180);
-      Beep(660, 180);
+      StartBuzzer(660, 3, now);
       break;
     case LeakState::kNightMicro:
     case LeakState::kDrip:
-      Beep(520, 180);
-      Beep(520, 180);
+      StartBuzzer(520, 2, now);
       break;
     default:
       break;
   }
 }
 
-// Webhook só local: recusa URL pública (anti-SSRF / vazamento de dado).
-static bool IsLocalUrl(const char* url) {
-  const char* host = std::strstr(url, "://");
-  if (host == nullptr) return false;
-  host += 3;
-  return std::strncmp(host, "192.168.", 8) == 0 || std::strncmp(host, "10.", 3) == 0 ||
-         std::strncmp(host, "172.16.", 7) == 0 || std::strncmp(host, "172.17.", 7) == 0 ||
-         std::strncmp(host, "172.18.", 7) == 0 || std::strncmp(host, "172.19.", 7) == 0 ||
-         std::strncmp(host, "172.2", 5) == 0 || std::strncmp(host, "172.30.", 7) == 0 ||
-         std::strncmp(host, "172.31.", 7) == 0 || std::strncmp(host, "localhost", 9) == 0 ||
-         std::strncmp(host, "127.", 4) == 0;
-}
-
 static void PublishTelemetry() {
   if (!mqtt_client.connected()) return;
-  char payload[224];
+  char payload[256];
   std::snprintf(payload, sizeof(payload),
                 "{\"deviceId\":\"%s\",\"flowLMin\":%.2f,\"totalLiters\":%.1f,"
-                "\"leak\":\"%s\",\"valve\":\"%s\",\"ts\":%lu}",
+                "\"leak\":\"%s\",\"valve\":\"%s\",\"sensor\":\"%s\",\"ts\":%lu}",
                 DEVICE_NAME, meter.FlowRateLMin(millis()), meter.total_liters(),
                 LeakName(detector.state()), ValveName(valve.state()),
+                meter.state() == MeterState::kFault ? "falha" : "ok",
                 static_cast<unsigned long>(millis()));
   mqtt_client.publish(kTopicTelemetry, payload, true);
 }
@@ -175,8 +216,22 @@ static void SendAlert(LeakState state, bool cut) {
   if (ALERT_WEBHOOK_URL[0] != '\0' && IsLocalUrl(ALERT_WEBHOOK_URL) &&
       WiFi.status() == WL_CONNECTED) {
     HTTPClient http;
-    http.setTimeout(3000);
-    if (http.begin(ALERT_WEBHOOK_URL)) {
+    http.setTimeout(1000);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    bool begun = false;
+    WiFiClientSecure secure;
+    if (std::strncmp(ALERT_WEBHOOK_URL, "https://", 8) == 0) {
+      // HTTPS local só com CA configurada — nunca setInsecure().
+      if (WEBHOOK_CA_CERT[0] == '\0') {
+        Serial.println("webhook https sem WEBHOOK_CA_CERT: recusado");
+        return;
+      }
+      secure.setCACert(WEBHOOK_CA_CERT);
+      begun = http.begin(secure, ALERT_WEBHOOK_URL);
+    } else {
+      begun = http.begin(ALERT_WEBHOOK_URL);
+    }
+    if (begun) {
       http.addHeader("Content-Type", "application/json");
       char body[320];
       std::snprintf(body, sizeof(body), "{\"text\":\"%s\"}", message);
@@ -186,57 +241,120 @@ static void SendAlert(LeakState state, bool cut) {
   }
 }
 
-// Comandos MQTT (validação estrita — ver simulator/src/telemetry.ts):
+static void SendSensorFaultAlert() {
+  Serial.println("FALHA DO SENSOR DE FLUXO: leitura impossivel; confira fiacao/sensor");
+  if (mqtt_client.connected()) {
+    mqtt_client.publish(
+        kTopicAlert,
+        "{\"evento\":\"falha_sensor\",\"mensagem\":\"Sensor de fluxo em falha: "
+        "leitura impossivel. Valvula fechada por seguranca se persistir.\"}",
+        true);
+  }
+}
+
+// Reavalia o estado atual do detector (não só transições): bypass que
+// expira com vazamento em curso e reabertura com vazamento ativo
+// cortam aqui. true se fechou agora (já alertou).
+static bool EvaluateLeak(unsigned long now) {
+  if (!valve.OnLeak(detector.state(), now)) return false;
+  ApplyValve();
+  BuzzerPattern(detector.state(), now);
+  last_buzzer_ms = now;
+  SendAlert(detector.state(), true);
+  return true;
+}
+
+static void ReopenConfirmed(unsigned long now) {
+  if (valve.Reopen(true, now)) {
+    ApplyValve();
+    Serial.println("valvula reaberta com confirmacao");
+    EvaluateLeak(now);  // vazamento ainda ativo fecha de novo na hora
+  }
+}
+
+// Comandos MQTT: JSON estrito (guard.cpp, espelha telemetry.ts).
 // {"action":"fechar"} | {"action":"abrir","confirm":true} |
 // {"action":"bypass","minutes":60} | {"action":"ausencia","on":true}
 static void OnMqttMessage(char* /*topic*/, uint8_t* payload, unsigned int length) {
-  if (length == 0 || length > 512) return;
-  char buf[513];
-  std::memcpy(buf, payload, length);
-  buf[length] = '\0';
+  MqttCommand cmd;
+  if (!ParseMqttCommand(reinterpret_cast<const char*>(payload), length, &cmd)) {
+    Serial.println("comando MQTT recusado (formato invalido)");
+    return;
+  }
   const unsigned long now = millis();
-  if (std::strstr(buf, "\"fechar\"") != nullptr) {
-    if (valve.ManualClose(now)) ApplyValve();
-  } else if (std::strstr(buf, "\"abrir\"") != nullptr) {
-    // Sem confirmação explícita, recusa — mensagem forjada não reabre.
-    const bool confirm = std::strstr(buf, "\"confirm\":true") != nullptr ||
-                         std::strstr(buf, "\"confirm\": true") != nullptr;
-    if (valve.Reopen(confirm, now)) ApplyValve();
-  } else if (std::strstr(buf, "\"bypass\"") != nullptr) {
-    const char* m = std::strstr(buf, "\"minutes\"");
-    if (m != nullptr) {
-      const long minutes = std::strtol(m + 9, nullptr, 10);
-      if (minutes > 0 && minutes <= kMaxBypassMinutes) {
-        valve.StartBypass(static_cast<uint16_t>(minutes), now);
+  switch (cmd.action) {
+    case MqttAction::kClose:
+      if (valve.ManualClose(now)) ApplyValve();
+      break;
+    case MqttAction::kOpen:
+      ReopenConfirmed(now);
+      break;
+    case MqttAction::kBypass:
+      if (valve.StartBypass(cmd.minutes, now)) {
+        Serial.println("bypass temporario iniciado via MQTT");
       }
-    }
-  } else if (std::strstr(buf, "\"ausencia\"") != nullptr) {
-    detector.SetAbsenceMode(std::strstr(buf, "\"on\":true") != nullptr ||
-                            std::strstr(buf, "\"on\": true") != nullptr);
+      break;
+    case MqttAction::kAbsence:
+      detector.SetAbsenceMode(cmd.on);
+      break;
+    default:
+      break;
   }
 }
 
-static void ConnectWifi() {
-  if (WIFI_SSID[0] == '\0' || WiFi.status() == WL_CONNECTED) return;
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  const unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) delay(500);
+// Wi-Fi não-bloqueante: begin uma vez, reconecta a cada 60 s se cair.
+// A detecção local nunca espera a rede.
+static void PollWifi(unsigned long now) {
+  if (WIFI_SSID[0] == '\0') return;
   if (WiFi.status() == WL_CONNECTED) {
-    // Hora real para a janela noturna (UTC-3, sem horário de verão).
-    configTime(-3 * 3600, 0, "pool.ntp.org");
+    if (!ntp_configured) {
+      // Hora real para a janela noturna (UTC-3, sem horário de verão).
+      configTime(-3 * 3600, 0, "pool.ntp.org");
+      ntp_configured = true;
+    }
+    return;
+  }
+  ntp_configured = false;
+  if (!wifi_started || now - last_wifi_begin_ms >= kWifiRetryMs) {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    wifi_started = true;
+    last_wifi_begin_ms = now;
   }
 }
 
-static void ConnectMqtt() {
+static void PollMqtt(unsigned long now) {
   if (MQTT_BROKER[0] == '\0' || mqtt_client.connected()) return;
   if (WiFi.status() != WL_CONNECTED) return;
+  if (now - last_mqtt_attempt_ms < kMqttRetryMs && last_mqtt_attempt_ms != 0) return;
+  last_mqtt_attempt_ms = now;
+  // Credencial obrigatória: broker anônimo na LAN aceitaria comando
+  // de reabrir de qualquer dispositivo da rede.
+  if (MQTT_USER[0] == '\0' || MQTT_PASSWORD[0] == '\0') {
+    if (!mqtt_config_warned) {
+      Serial.println("MQTT sem usuario/senha em secrets.h: nao conecta (protecao local segue)");
+      mqtt_config_warned = true;
+    }
+    return;
+  }
+#if MQTT_USE_TLS
+  if (MQTT_CA_CERT[0] == '\0') {
+    if (!mqtt_config_warned) {
+      Serial.println("MQTT_USE_TLS sem MQTT_CA_CERT: nao conecta (nunca TLS inseguro)");
+      mqtt_config_warned = true;
+    }
+    return;
+  }
+#endif
   mqtt_client.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt_client.setCallback(OnMqttMessage);
+  mqtt_client.setSocketTimeout(2);
   char client_id[32];
   std::snprintf(client_id, sizeof(client_id), "vazamento-zero-%06X",
                 static_cast<unsigned int>(ESP.getEfuseMac() & 0xFFFFFF));
   if (mqtt_client.connect(client_id, MQTT_USER, MQTT_PASSWORD)) {
     mqtt_client.subscribe(kTopicCommand);
+    Serial.println("MQTT conectado");
   }
 }
 
@@ -251,7 +369,7 @@ static uint16_t MinuteOfDay() {
 
 void setup() {
   Serial.begin(115200);
-  // Fail-safe no boot: válvula fechada até o autoteste passar.
+  // Fail-safe no boot: válvula fechada até confirmação humana.
   pinMode(kPinValveMosfet, OUTPUT);
   digitalWrite(kPinValveMosfet, LOW);
   pinMode(kPinFlow, INPUT_PULLUP);
@@ -260,59 +378,92 @@ void setup() {
   pinMode(kPinLedRed, OUTPUT);
   pinMode(kPinButton, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(kPinFlow), OnFlowPulse, RISING);
-  ConnectWifi();
-  ConnectMqtt();
-  // Autoteste simples: configuração válida -> abre a válvula.
-  if (ValidateLeakConfig(LeakConfig())) {
-    ApplyValve();  // estado inicial ABERTA energiza a válvula
-  } else {
-    valve.ManualClose(millis());
-    ApplyValve();
+#if MQTT_USE_TLS
+  wifi_client_secure.setCACert(MQTT_CA_CERT);
+  mqtt_client.setClient(wifi_client_secure);
+#endif
+  last_second_ms = millis();
+  PollWifi(millis());
+  // Nasce FECHADA_MANUAL (valve.h): reboot nunca reabre sozinho,
+  // mesmo com a configuração válida. Botão 3 s ou MQTT confirm abre.
+  ApplyValve();
+  if (!ValidateLeakConfig(LeakConfig())) {
+    Serial.println("configuracao do detector invalida: valvula permanece fechada");
   }
+  Serial.println("boot: valvula FECHADA; confira a casa e confirme (botao 3 s) para abrir");
+  StartBuzzer(520, 2, millis());
 }
 
 void loop() {
   const unsigned long now = millis();
+  ProcessBuzzer(now);
 
   // Botão físico: pressionar 3 s = confirmação para reabrir.
   const bool button_down = digitalRead(kPinButton) == LOW;
   if (button_down && !button_was_down) button_since_ms = now;
   if (button_down && now - button_since_ms >= kButtonConfirmMs) {
-    if (valve.Reopen(true, now)) ApplyValve();
+    ReopenConfirmed(now);
     button_since_ms = now;  // evita repetição enquanto segurado
   }
   button_was_down = button_down;
 
   if (now - last_second_ms >= 1000) {
+    // Elapsed REAL: pulsos contados durante bloqueio de rede/buzzer
+    // são divididos pelo tempo de verdade, sem pico falso.
+    const unsigned long elapsed_ms = now - last_second_ms;
     last_second_ms = now;
     uint32_t pulses;
     noInterrupts();
     pulses = pulse_count_isr;
     pulse_count_isr = 0;
     interrupts();
-    meter.AddPulses(pulses, now, 1000);
-    const float flow = meter.FlowRateLMin(now);
-    if (detector.Feed(flow, MinuteOfDay(), now)) {
-      const LeakState state = detector.state();
-      const bool cut = valve.OnLeak(state, now);
-      ApplyValve();
-      if (state != LeakState::kOk) {
-        BuzzerPattern(state);
+    const bool accepted = meter.AddPulses(
+        pulses, now, static_cast<uint32_t>(elapsed_ms > 60000 ? 60000 : elapsed_ms));
+    if (!accepted && meter.state() == MeterState::kFault) {
+      // Falha de sensor nunca é silenciosa nem fail-open.
+      if (sensor_fault_streak < 255) sensor_fault_streak++;
+      if (!sensor_fault_alerted) {
+        sensor_fault_alerted = true;
+        StartBuzzer(440, 3, now);
         last_buzzer_ms = now;
-        SendAlert(state, cut);
+        SendSensorFaultAlert();
       }
+      if (sensor_fault_streak >= kSensorFaultCloseStreak && valve.SensorFaultClose(now)) {
+        Serial.println("falha persistente do sensor: valvula fechada por seguranca");
+        ApplyValve();
+      }
+    } else {
+      sensor_fault_streak = 0;
+      if (meter.state() == MeterState::kNormal) sensor_fault_alerted = false;
     }
-    if (valve.Tick(now)) ApplyValve();
-    if (detector.state() != LeakState::kOk && now - last_buzzer_ms >= kBuzzerRepeatMs) {
-      BuzzerPattern(detector.state());
+    const float flow = meter.FlowRateLMin(now);
+    const bool changed = detector.Feed(flow, MinuteOfDay(), now);
+    if (valve.Tick(now)) {
+      Serial.println("bypass expirou; corte automatico reativado");
+      ApplyValve();
+    }
+    const bool cut = EvaluateLeak(now);
+    if (changed && detector.state() != LeakState::kOk && !cut) {
+      ApplyValve();
+      BuzzerPattern(detector.state(), now);
       last_buzzer_ms = now;
+      SendAlert(detector.state(), false);
+    }
+    if (detector.state() != LeakState::kOk && now - last_buzzer_ms >= kBuzzerRepeatMs) {
+      BuzzerPattern(detector.state(), now);
+      last_buzzer_ms = now;
+    }
+    if (meter.state() == MeterState::kFault && now - last_buzzer_ms >= kBuzzerRepeatMs) {
+      StartBuzzer(440, 3, now);
+      last_buzzer_ms = now;
+      ApplyValve();
     }
   }
 
+  PollWifi(now);
+  PollMqtt(now);
   if (now - last_telemetry_ms >= kTelemetryIntervalMs) {
     last_telemetry_ms = now;
-    ConnectWifi();
-    ConnectMqtt();
     PublishTelemetry();
   }
   if (mqtt_client.connected()) mqtt_client.loop();

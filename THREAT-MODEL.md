@@ -22,7 +22,8 @@ correção (baseline A54).
   comprometido): mitigado por confirmação obrigatória
   (`confirm:true`) + resfriamento pós-corte + botão físico como rota
   primária. Risco residual: quem controla o broker local com a
-  confirmação reabre — proteja o broker (senha, só LAN, TLS se remoto).
+  confirmação reabre — o firmware exige credencial do broker e tem
+  TLS opcional real para broker remoto; proteja o broker mesmo assim.
 - **Comando forjado para fechar** (negação de água): fechar é o estado
   seguro; impacto é inconveniência, não dano. Aceito por desenho.
 - **MQTT aberto na internet:** fora do desenho — README/SECURITY

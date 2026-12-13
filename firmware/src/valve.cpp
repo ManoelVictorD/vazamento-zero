@@ -19,6 +19,13 @@ bool ValveController::ManualClose(uint32_t /*now_ms*/) {
   return true;
 }
 
+bool ValveController::SensorFaultClose(uint32_t /*now_ms*/) {
+  if (state_ != ValveState::kOpen) return false;
+  has_bypass_ = false;
+  state_ = ValveState::kClosedManual;
+  return true;
+}
+
 bool ValveController::Reopen(bool confirm, uint32_t now_ms) {
   if (state_ == ValveState::kOpen) return false;
   if (!confirm) return false;

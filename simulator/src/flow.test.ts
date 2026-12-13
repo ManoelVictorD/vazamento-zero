@@ -69,3 +69,30 @@ describe("FlowMeter", () => {
     expect(m.currentState).toBe("NORMAL");
   });
 });
+
+describe("auditoria 13/12 — janela por tempo real coberto", () => {
+  it("primeiro segundo após o boot já lê a vazão certa (sem underflow)", () => {
+    const m = new FlowMeter();
+    m.addPulses(45, 1000, 1000); // 6 L/min por 1 s
+    expect(m.flowRateLMin(1000)).toBeCloseTo(6, 1);
+  });
+
+  it("rompimento de 12 L/min aparece em 1 s", () => {
+    const m = new FlowMeter();
+    m.addPulses(90, 1000, 1000);
+    expect(m.flowRateLMin(1000)).toBeCloseTo(12, 1);
+  });
+
+  it("silêncio faz a vazão decair até zero", () => {
+    const m = new FlowMeter();
+    m.addPulses(45, 1000, 1000);
+    for (let s = 2; s <= 12; s++) m.addPulses(0, s * 1000, 1000);
+    expect(m.flowRateLMin(12000)).toBeCloseTo(0, 2);
+  });
+
+  it("lote longo (60 s do simulador) lê a vazão do lote, sem multiplicar", () => {
+    const m = new FlowMeter();
+    m.addPulses(810, 60000, 60000); // 1,8 L/min por 1 min
+    expect(m.flowRateLMin(60000)).toBeCloseTo(1.8, 1);
+  });
+});

@@ -162,3 +162,41 @@ describe("validateLeakConfig", () => {
     ).toThrow();
   });
 });
+
+describe("auditoria 13/12 — acumuladores e quantização", () => {
+  it("gotejo por 31 min + 1 min forte NÃO vira fluxo contínuo", () => {
+    const d = new LeakDetector();
+    feedMinutes(d, 0.06, 600, 31);
+    feedMinutes(d, 0.6, 632, 1, 32 * 60000);
+    expect(d.current).toBe("SEM_VAZAMENTO");
+    // E o contínuo de verdade ainda dispara nos seus 30 min.
+    feedMinutes(d, 0.6, 634, 31, 34 * 60000);
+    expect(d.current).toBe("FLUXO_CONTINUO");
+  });
+
+  it("gotejo oscilando na quantização (0,040–0,053) acumula até alertar", () => {
+    const d = new LeakDetector();
+    // Feed de 1 s como o firmware, vazão da janela oscilando no limiar.
+    for (let s = 0; s <= 121 * 60; s++) {
+      const flow = s % 4 === 0 ? 0.04 : 0.053;
+      d.feed(flow, 600 + Math.floor(s / 60), s * 1000);
+    }
+    expect(d.current).toBe("GOTEJAMENTO");
+  });
+
+  it("ausência oscilando 0,093–0,107 acumula e corta", () => {
+    const d = new LeakDetector({ ...DEFAULT_LEAK_CONFIG, absenceMode: true });
+    for (let s = 0; s <= 6 * 60; s++) {
+      d.feed(s % 2 === 0 ? 0.093 : 0.107, 840, s * 1000);
+    }
+    expect(d.current).toBe("AUSENCIA");
+  });
+
+  it("mergulho curto (<30 s) não zera; pausa de verdade zera", () => {
+    const d = new LeakDetector();
+    for (let s = 0; s <= 20 * 60; s++) d.feed(1.8, 600, s * 1000);
+    for (let s = 1; s <= 10; s++) d.feed(0, 620, (20 * 60 + s) * 1000);
+    for (let s = 11; s <= 11 + 11 * 60; s++) d.feed(1.8, 620, (20 * 60 + s) * 1000);
+    expect(d.current).toBe("FLUXO_CONTINUO");
+  });
+});

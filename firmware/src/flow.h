@@ -45,9 +45,13 @@ class FlowMeter {
   void PruneWindow(uint32_t now_ms);
   uint64_t total_pulses_ = 0;
   // Janela deslizante: até 16 lotes (16 s a 1 lote/s cobrem os 10 s).
+  // Cada lote guarda o intervalo coberto ([at-elapsed, at]): a vazão
+  // divide pelo tempo REAL coberto, sem underflow nos 10 s do boot
+  // (auditoria 13/12) e com prorrateio do lote que cruza a borda.
   static constexpr size_t kWindowMax = 16;
   uint32_t window_at_[kWindowMax] = {};
   uint32_t window_pulses_[kWindowMax] = {};
+  uint32_t window_elapsed_[kWindowMax] = {};
   size_t window_len_ = 0;
   MeterState state_ = MeterState::kNormal;
 };

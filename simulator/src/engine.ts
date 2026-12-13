@@ -31,10 +31,15 @@ export class CasaEngine {
 
   constructor(config?: LeakConfig) {
     this.detector = new LeakDetector(config);
+    // A válvula nasce fechada (boot do hardware exige confirmação);
+    // o simulador representa a casa já conferida e abre explicitamente.
+    this.valve.reopen(true, 0);
   }
 
+  /** Data real do dia simulado (dia 1 = 2026-12-01), sem travar no 28. */
   get dateKey(): string {
-    return `2026-12-${String(Math.min(this.day, 28)).padStart(2, "0")}`;
+    const date = new Date(Date.UTC(2026, 11, 1) + (this.day - 1) * 86400000);
+    return date.toISOString().slice(0, 10);
   }
 
   /** Vazão manual do painel (slider); null = usa o cenário. */
@@ -86,6 +91,10 @@ export class CasaEngine {
         text: expired.reason,
       });
     }
+    // Reavalia o estado ATUAL a cada minuto (auditoria 13/12): bypass
+    // que expira com vazamento em curso corta na expiração — o evento
+    // de transição já passou e não se repete.
+    this.cutIfLeaking();
     this.minuteOfDay += 1;
     if (this.minuteOfDay >= 1440) {
       this.minuteOfDay = 0;
@@ -110,8 +119,26 @@ export class CasaEngine {
         kind: "info",
         text: "Válvula reaberta com confirmação manual",
       });
+      // Reabrir com vazamento ainda ativo (detector em estado de
+      // corte) fecha de novo na hora — confirmação não apaga o fato.
+      if (this.cutIfLeaking()) {
+        return { ok: false, error: "vazamento ainda ativo: a válvula fechou de novo" };
+      }
     }
     return r;
+  }
+
+  /** Corta se o detector está em estado de corte agora. true se cortou. */
+  private cutIfLeaking(): boolean {
+    const cut = this.valve.onLeak(this.detector.current, this.detector.shouldCut(), this.nowMs);
+    if (cut === null) return false;
+    this.events.push({
+      minuteOfDay: this.minuteOfDay,
+      day: this.day,
+      kind: "cut",
+      text: `Válvula fechada (${cut.reason})`,
+    });
+    return true;
   }
 
   manualClose(): void {

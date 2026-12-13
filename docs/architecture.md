@@ -26,8 +26,9 @@ lugares que se espelham e são testados nas mesmas fronteiras:
   temporário com expiração, perda de energia = fechada.
 - `history` (só TS/painel) — consumo por hora/dia, janela noturna,
   custo e projeção de desperdício.
-- `telemetry` (só TS; firmware valida equivalente) — parsers estritos
-  de telemetria/comando e webhook só local (anti-SSRF).
+- `telemetry` (TS) ⇄ `guard` (C++) — parsers estritos de
+  telemetria/comando MQTT e webhook só local com parse de host
+  (anti-SSRF: userinfo e host público recusados).
 - `engine` (só TS) — casa simulada minuto a minuto ligando medidor,
   detector, válvula e histórico; cenários do painel e dos testes.
 
@@ -50,6 +51,18 @@ Botão físico 3 s ─► confirmação de reabertura
   do corte, não prova de conserto.
 - **Bypass com expiração.** Uso longo legítimo é consciente e
   temporário (máx. 4 h); esquecer o bypass ligado não desarma a casa.
+  O estado do detector é reavaliado a cada ciclo: bypass que expira
+  com vazamento em curso corta na expiração, e reabrir com
+  vazamento ativo fecha de novo.
+- **Boot fechado.** A válvula nasce fechada a cada reboot e exige
+  confirmação humana (sem persistência em NVS: na dúvida, fechada).
+  Falha persistente do sensor alerta e fecha (fail-closed).
+- **Acumuladores por limiar + tolerância de quantização.** Cada
+  regra acumula separado (gotejo não vira fluxo contínuo) e a
+  oscilação da janela de 10 s em torno do limiar miúdo não zera a
+  contagem (tolerância de 25% + graça de 30 s).
+- **MQTT com credencial, TLS opcional real.** Sem usuário/senha o
+  firmware não conecta; `MQTT_USE_TLS` + CA para broker remoto.
 - **Sem nuvem por desenho.** Privacidade de rotina e independência de
   serviço externo; integração é com a rede da casa (Home Assistant).
 - **Identidade visual própria** do painel: azul-royal + ciano +

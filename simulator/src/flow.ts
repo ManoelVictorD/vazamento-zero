@@ -73,7 +73,11 @@ export type MeterState = "NORMAL" | "FALHA";
  */
 export class FlowMeter {
   private totalPulses = 0;
-  private readonly window: Array<{ at: number; pulses: number }> = [];
+  // Cada lote guarda o intervalo que cobre ([at-elapsedMs, at]): a
+  // vazão divide os pulsos pelo tempo REAL coberto (não por 10 s
+  // fixos), então os primeiros segundos após o boot já leem certo e
+  // um rompimento aparece em 1 s, sem underflow de janela.
+  private readonly window: Array<{ at: number; pulses: number; elapsedMs: number }> = [];
   private state: MeterState = "NORMAL";
 
   /** Total acumulado em litros (desde a criação ou o último reset). */
@@ -102,6 +106,9 @@ export class FlowMeter {
     if (!Number.isFinite(nowMs) || nowMs < 0) return false;
     if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return false;
     if (pulses === 0) {
+      // Lote zero também cobre tempo: sem ele, a janela não sabe que
+      // houve silêncio e a vazão antiga não decai.
+      this.window.push({ at: nowMs, pulses: 0, elapsedMs });
       this.pruneWindow(nowMs);
       return true;
     }
@@ -121,7 +128,7 @@ export class FlowMeter {
       this.state = "FALHA";
       return false;
     }
-    this.window.push({ at: nowMs, pulses });
+    this.window.push({ at: nowMs, pulses, elapsedMs });
     this.pruneWindow(nowMs);
     if (this.totalPulses > Number.MAX_SAFE_INTEGER - pulses) return false; // saturação
     this.totalPulses += pulses;
@@ -129,13 +136,33 @@ export class FlowMeter {
     return true;
   }
 
-  /** Vazão instantânea em L/min (janela deslizante de 10 s). */
+  /**
+   * Vazão instantânea em L/min: pulsos da janela de 10 s (lote que
+   * cruza a borda entra prorrateado) divididos pelo tempo real
+   * coberto — no boot, 1 s de leitura já dá a vazão certa.
+   */
   flowRateLMin(nowMs: number): number {
+    if (!Number.isFinite(nowMs) || nowMs < 0) return 0;
     this.pruneWindow(nowMs);
+    if (this.window.length === 0) return 0;
+    const windowStart = nowMs - FLOW_WINDOW_MS;
     let pulses = 0;
-    for (const entry of this.window) pulses += entry.pulses;
-    const windowSec = FLOW_WINDOW_MS / 1000;
-    return flowRateLMin(pulses, windowSec);
+    let coveredFrom = nowMs;
+    let coveredTo = windowStart;
+    for (const entry of this.window) {
+      const start = entry.at - entry.elapsedMs;
+      const overlapStart = Math.max(start, windowStart);
+      const overlapEnd = Math.min(entry.at, nowMs);
+      if (overlapEnd <= overlapStart) continue;
+      pulses += (entry.pulses * (overlapEnd - overlapStart)) / entry.elapsedMs;
+      coveredFrom = Math.min(coveredFrom, overlapStart);
+      // Denominador até o fim do último lote: consultar no meio do
+      // intervalo seguinte não derruba a vazão (o lote ainda não veio).
+      coveredTo = Math.max(coveredTo, overlapEnd);
+    }
+    const coveredSec = (coveredTo - coveredFrom) / 1000;
+    if (coveredSec <= 0) return 0;
+    return flowRateLMin(pulses, coveredSec);
   }
 
   /** Zera o acumulado (ex.: virada de mês, após a leitura registrada). */
@@ -146,9 +173,12 @@ export class FlowMeter {
   }
 
   private pruneWindow(nowMs: number): void {
+    // Mantém o lote que ainda cruza a borda da janela (prorrateio).
     const cutoff = nowMs - FLOW_WINDOW_MS;
-    while (this.window.length > 0 && (this.window[0]?.at ?? 0) < cutoff) {
+    while (this.window.length > 0 && (this.window[0]?.at ?? 0) <= cutoff) {
       this.window.shift();
     }
+    // Teto de lotes: nunca cresce sem limite (feed mais rápido que 1/s).
+    while (this.window.length > 64) this.window.shift();
   }
 }

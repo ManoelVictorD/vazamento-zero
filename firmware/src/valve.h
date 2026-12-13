@@ -3,7 +3,10 @@
 // Energizada = aberta; sem energia = fechada por mola. Corte por
 // vazamento trava fechada: só reabre com confirmação manual após o
 // resfriamento. Bypass temporário (máx. 4 h) suspende o corte e expira
-// sozinho. Espelha simulator/src/valve.ts.
+// sozinho. NASCE FECHADA (boot/reboot exige confirmação — corte +
+// oscilação de energia nunca reabre sobre o vazamento). Falha
+// persistente do sensor também fecha (fail-closed).
+// Espelha simulator/src/valve.ts.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +40,8 @@ class ValveController {
   // Corte automático. true se fechou agora.
   bool OnLeak(LeakState leak, uint32_t now_ms);
   bool ManualClose(uint32_t now_ms);
+  // Falha persistente do sensor: fecha, exige confirmação p/ reabrir.
+  bool SensorFaultClose(uint32_t now_ms);
   // Reabertura exige confirmação manual + resfriamento após corte.
   bool Reopen(bool confirm, uint32_t now_ms);
   bool StartBypass(uint16_t minutes, uint32_t now_ms);
@@ -46,7 +51,7 @@ class ValveController {
   bool PowerRestored(uint32_t now_ms);
 
  private:
-  ValveState state_ = ValveState::kOpen;
+  ValveState state_ = ValveState::kClosedManual;  // boot exige confirmação
   uint32_t cut_at_ms_ = 0;
   bool has_bypass_ = false;
   uint32_t bypass_until_ms_ = 0;

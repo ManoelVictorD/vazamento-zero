@@ -73,6 +73,45 @@ void test_meter_reset() {
   TEST_ASSERT_EQUAL(MeterState::kNormal, meter.state());
 }
 
+void test_janela_boot_sem_underflow() {
+  FlowMeter meter;
+  // 45 pulsos em 1 s = 6 L/min ja no primeiro segundo.
+  TEST_ASSERT_TRUE(meter.AddPulses(45, 1000, 1000));
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 6.0f, meter.FlowRateLMin(1000));
+}
+
+void test_rompimento_aparece_em_1s() {
+  FlowMeter meter;
+  TEST_ASSERT_TRUE(meter.AddPulses(90, 1000, 1000));  // 12 L/min
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 12.0f, meter.FlowRateLMin(1000));
+}
+
+void test_silencio_decai_para_zero() {
+  FlowMeter meter;
+  TEST_ASSERT_TRUE(meter.AddPulses(45, 1000, 1000));
+  for (uint32_t s = 2; s <= 12; s++) TEST_ASSERT_TRUE(meter.AddPulses(0, s * 1000, 1000));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, meter.FlowRateLMin(12000));
+}
+
+void test_gotejo_quantizado_na_janela() {
+  // 0,05 L/min = 0,375 pulso/s: a janela oscila, mas nunca some.
+  FlowMeter meter;
+  float min_rate = 1e9f;
+  float acc = 0.0f;
+  for (uint32_t s = 1; s <= 60; s++) {
+    acc += 0.375f;
+    const uint32_t pulses = static_cast<uint32_t>(acc);
+    acc -= static_cast<float>(pulses);
+    TEST_ASSERT_TRUE(meter.AddPulses(pulses, s * 1000, 1000));
+    if (s > 15) {
+      const float rate = meter.FlowRateLMin(s * 1000);
+      if (rate < min_rate) min_rate = rate;
+    }
+  }
+  TEST_ASSERT_TRUE(min_rate > 0.03f);
+  TEST_ASSERT_TRUE(min_rate < 0.06f);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_pulses_to_liters);
@@ -83,5 +122,9 @@ int main() {
   RUN_TEST(test_meter_sustained_over_max_is_fault);
   RUN_TEST(test_meter_recovers_on_plausible_reading);
   RUN_TEST(test_meter_reset);
+  RUN_TEST(test_janela_boot_sem_underflow);
+  RUN_TEST(test_rompimento_aparece_em_1s);
+  RUN_TEST(test_silencio_decai_para_zero);
+  RUN_TEST(test_gotejo_quantizado_na_janela);
   return UNITY_END();
 }

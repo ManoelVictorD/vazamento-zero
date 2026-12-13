@@ -69,7 +69,8 @@ Fonte 12 V isolada ── +12 V ──► válvula NC ──► drain MOSFET IRL
 5. **Teste de aceitação** antes de confiar:
    - torneira aberta por 35 min → corte automático + buzzer;
    - desligar a fonte → válvula fecha;
-   - botão por 3 s → reabre; comando MQTT sem `confirm` → não reabre;
+   - ao ligar, a válvula nasce fechada: botão por 3 s → abre;
+     comando MQTT sem `confirm` → não reabre;
    - bypass manual fechado e conferido.
 6. **Manutenção:** teste o corte a cada poucos meses (válvula parada
    pode travar por calcário) e confira o filtro/rotor do sensor.

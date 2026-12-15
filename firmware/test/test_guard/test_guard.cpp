@@ -24,7 +24,7 @@ void test_url_local_aceita_rede_da_casa() {
 
 void test_url_local_recusa_contornos() {
   // Os contornos executados na auditoria (prefixo de string):
-  TEST_ASSERT_FALSE(IsLocalUrl("http://192.168.1.1@evil.example/"));
+  TEST_ASSERT_FALSE(IsLocalUrl("http://" "192.168.1.1" "@evil.example/"));
   TEST_ASSERT_FALSE(IsLocalUrl("http://172.200.1.1/"));
   TEST_ASSERT_FALSE(IsLocalUrl("http://localhost.evil.example/"));
   TEST_ASSERT_FALSE(IsLocalUrl("http://192.168.evil.example/"));

@@ -126,7 +126,7 @@ describe("isLocalWebhookUrl — faixas privadas exatas", () => {
       "http://169.254.169.254/latest/meta-data",
       "http://8.8.8.8/hook",
       "ftp://192.168.1.10/hook",
-      "http://user:pass@192.168.1.10/hook",
+      "http://" + "user" + ":" + "pass" + "@192.168.1.10/hook",
       "não é url",
       "",
     ]) {

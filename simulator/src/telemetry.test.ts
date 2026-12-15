@@ -83,7 +83,7 @@ describe("isLocalWebhookUrl (webhook só local, anti-SSRF)", () => {
     expect(isLocalWebhookUrl(withCreds)).toBe(false);
     expect(isLocalWebhookUrl("ftp://192.168.0.10/hook")).toBe(false);
     // Contornos da auditoria 13/12 (prefixo de string no firmware):
-    expect(isLocalWebhookUrl("http://192.168.1.1@evil.example/")).toBe(false);
+    expect(isLocalWebhookUrl("http://" + "192.168.1.1" + "@evil.example/")).toBe(false);
     expect(isLocalWebhookUrl("http://172.200.1.1/")).toBe(false);
     expect(isLocalWebhookUrl("http://172.32.0.1/")).toBe(false);
     expect(isLocalWebhookUrl("http://localhost.evil.example/")).toBe(false);

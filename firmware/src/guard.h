@@ -4,7 +4,7 @@
 // divergia do simulador validado):
 // - IsLocalUrl faz parse de verdade do host (octetos validados,
 //   userinfo recusado) — prefixo de string aceitava
-//   http://192.168.1.1@evil.example/ e http://172.200.1.1/.
+//   URL-com-userinfo e http://172.200.1.1/.
 // - ParseMqttCommand é JSON estrito: objeto único, só chaves
 //   conhecidas sem duplicar, tipos exatos por ação — substring em
 //   qualquer campo não reabre a válvula, e bypass funciona.

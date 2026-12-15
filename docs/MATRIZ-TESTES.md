@@ -45,6 +45,6 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | i18n | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
 | Usabilidade | evidência | interface demo testável (regra 20) |
 | Conformidade LGPD | evidência | THREAT-MODEL + minimização (B7/catálogo linha 29) |
-| Firmware/HIL | evidência | build de firmware + testes Unity no CI |
+| Firmware/HIL | GAP | GAP nomeado 15/12/2026: declaração anterior sem artefato/teste localizável — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte; GAP não é conformidade |
 
-GAPs abertos nesta data: Acessibilidade, Mutação, Responsivo, Offline/PWA, i18n.
+GAPs abertos nesta data (revisado 15/12/2026): Acessibilidade, Mutação, Responsivo, Offline/PWA, i18n, Firmware/HIL.

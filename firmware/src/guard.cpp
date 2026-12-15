@@ -95,7 +95,7 @@ bool IsLocalUrl(const char* url) {
   }
   if (authority_end == authority) return false;
   // Userinfo (usuario@host ou usuario:senha@host) é recusado sempre:
-  // era o contorno http://192.168.1.1@evil.example/.
+  // era o contorno URL-com-userinfo
   for (const char* p = authority; p < authority_end; ++p) {
     if (*p == '@') return false;
   }

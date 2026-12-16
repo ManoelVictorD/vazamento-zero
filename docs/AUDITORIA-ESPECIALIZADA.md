@@ -23,3 +23,16 @@ Regressão: tests/design-personalidade.*
 | AUD-07 Full stack | PASSA (onda 1) | Fluxo principal exercitado na captura; suíte verde. |
 | AUD-08 Arsenal aplicado | NÃO PASSA — onda 3 | Elo referência→decisão→evidência entra com a direção de arte da onda 3. |
 | AUD-09 Cético | PASSA (onda 1) | Re-captura pós-correção conferida contra o erro nomeado; nenhum PASSA acima sem evidência. |
+
+## Fechamento ondas 1–3 — AUD-01/03/08 (16/12/2026)
+
+Base auditada: HEAD `d91df0b` (relido ao vivo antes deste commit de
+fechamento). Folha de contato comparativa nova das 86 interfaces
+(desktop+mobile, folha 07) olhada item a item; vizinhos mais
+parecidos e diferenciação em `docs/DESIGN.md`.
+
+| Auditor | Veredito | Evidência |
+|---|---|---|
+| AUD-01 Design/personalidade | PASSA | Motivo próprio (cano sem vazamento) na folha de contato 07; vizinhos nomeados em `docs/DESIGN.md` com diferenciação de motivo/composição/cabeçalho; sem hero gradiente genérico nem emoji-iconografia como estrutura. |
+| AUD-03 UX/responsivo | PASSA | Roteiro nos 3 viewports (carga, foco de teclado, rolagem e retorno): desktop: HTTP 200, 19 elementos interativos, foco de teclado em BUTTON:Descarga vazando, overflow 0px, erros de console 0; tablet: HTTP 200, 19 elementos interativos, foco de teclado em BUTTON:Descarga vazando, overflow 0px, erros de console 0; mobile: HTTP 200, 19 elementos interativos, foco de teclado em BUTTON:Descarga vazando, overflow 0px, erros de console 0. Captura pós-correção: desktop: overflow 0px, erros de console 0; tablet: overflow 0px, erros de console 0; mobile: overflow 0px, erros de console 0. |
+| AUD-08 Arsenal aplicado | PASSA | Cadeia referência→decisão→evidência em `docs/DESIGN.md` (baseline A92–A106, WCAG 2.2 AA, material do domínio; dashboard genérico rejeitado com motivo). |

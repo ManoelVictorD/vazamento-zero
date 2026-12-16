@@ -320,3 +320,11 @@ svg.chart { max-width: 100%; height: auto; }
 /* Palavra longa sem quebra não estoura a tela estreita (16/12) */
 .log li, .badge, td, th { overflow-wrap: anywhere; }
 img, svg { max-width: 100%; }
+
+/* Personalidade onda 3 (16/12/2026): cano sem vazamento — direção própria, fora do esqueleto repetido. */
+body{background-image:radial-gradient(circle at 10px 10px,#0369a118 6px,transparent 7px);background-size:36px 24px}
+h1,h2{font-family:inherit;letter-spacing:-.02em}
+section,article,.card,.cartao{border-radius:14px}
+button,.botao{border-radius:14px}
+header{border-bottom:4px solid #0369a1}
+table{display:block;max-width:100%;overflow-x:auto}

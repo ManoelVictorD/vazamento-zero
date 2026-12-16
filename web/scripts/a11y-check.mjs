@@ -75,6 +75,15 @@ try {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     console.log(`  overflow horizontal: ${overflow}px`);
+    if (overflow > 1) {
+      const culpados = await page.evaluate(() =>
+        [...document.querySelectorAll("*")]
+          .map((e) => ({ tag: e.tagName, cls: e.className?.toString().slice(0, 40), right: Math.round(e.getBoundingClientRect().right), w: Math.round(e.getBoundingClientRect().width) }))
+          .filter((e) => e.right > document.documentElement.clientWidth + 1)
+          .slice(0, 10),
+      );
+      console.log(`  elementos além da viewport: ${JSON.stringify(culpados)}`);
+    }
     if (overflow > 1) falhas += 1;
     const shot = await page.screenshot({ type: "png" });
     console.log(`  screenshot: ${shot.length} bytes`);

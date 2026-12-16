@@ -316,3 +316,7 @@ a {
 }
 
 svg.chart { max-width: 100%; height: auto; }
+
+/* Palavra longa sem quebra não estoura a tela estreita (16/12) */
+.log li, .badge, td, th { overflow-wrap: anywhere; }
+img, svg { max-width: 100%; }

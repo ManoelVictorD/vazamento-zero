@@ -83,7 +83,7 @@ header.hero .wrap {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); /* sem overflow em tela estreita (axe/responsivo 16/12) */
   gap: 16px;
 }
 
@@ -121,7 +121,7 @@ header.hero .wrap {
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -314,3 +314,5 @@ footer {
 a {
   color: var(--royal);
 }
+
+svg.chart { max-width: 100%; height: auto; }

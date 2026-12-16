@@ -43,6 +43,21 @@ void test_url_local_recusa_contornos() {
   TEST_ASSERT_FALSE(IsLocalUrl("192.168.0.10/hook"));
   TEST_ASSERT_FALSE(IsLocalUrl(""));
   TEST_ASSERT_FALSE(IsLocalUrl(nullptr));
+  // Elevação 16/12 — família anti-SSRF completa (parser diferencial):
+  TEST_ASSERT_FALSE(IsLocalUrl("http://%31%32%37.0.0.1/hook"));  // percent
+  TEST_ASSERT_FALSE(IsLocalUrl("http://0x7f.0.0.1/hook"));       // hex
+  TEST_ASSERT_FALSE(IsLocalUrl("http://2130706433/hook"));       // inteiro
+  TEST_ASSERT_FALSE(IsLocalUrl("http://0177.0.0.1/hook"));       // octal
+  TEST_ASSERT_FALSE(IsLocalUrl("http://[::1]/hook"));            // IPv6: fail-closed
+  TEST_ASSERT_FALSE(IsLocalUrl("http://localhost./hook"));       // ponto final
+  TEST_ASSERT_FALSE(IsLocalUrl("http://foo_bar.local/hook"));    // underscore
+  TEST_ASSERT_FALSE(IsLocalUrl("http://0.0.0.0/hook"));
+  TEST_ASSERT_FALSE(IsLocalUrl("http://100.64.0.1/hook"));       // CGNAT
+  TEST_ASSERT_FALSE(IsLocalUrl("http://192.168.0.1:80:80/hook"));
+  TEST_ASSERT_FALSE(IsLocalUrl("http://192.168.0.1%09@evil.example/"));
+  TEST_ASSERT_FALSE(IsLocalUrl("http:\\192.168.0.1\\hook"));
+  TEST_ASSERT_TRUE(IsLocalUrl("http://LOCALHOST:1880/hook"));
+  TEST_ASSERT_TRUE(IsLocalUrl("https://Casa.Local/hook"));
 }
 
 static bool Parse(const char* payload, MqttCommand* cmd) {

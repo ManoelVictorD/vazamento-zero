@@ -3,6 +3,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@types/node": "^22.10.2",
+    "axe-core": "4.14.1",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
     "playwright-core": "^1.55.0",
@@ -21,7 +22,8 @@
     "dev": "vite",
     "lint": "eslint .",
     "preview": "vite preview --port 4173 --strictPort",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "a11y-check": "node scripts/a11y-check.mjs"
   },
   "type": "module",
   "version": "1.0.0"

@@ -135,8 +135,19 @@ export function isLocalWebhookUrl(raw: unknown): boolean {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return false;
   if (url.username !== "" || url.password !== "") return false;
+  // Percent-encoding na autoridade é contorno clássico de parser
+  // diferencial (elevação 16/12, espelha o firmware): recusa sempre.
+  const autoridade = raw.slice(raw.indexOf("://") + 3).split(/[/?#]/, 1)[0] ?? "";
+  if (autoridade.includes("%")) return false;
   const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".local")) return true;
+  if (host === "localhost") return true;
+  // *.local só com rótulos DNS válidos: ".local" puro e "foo_bar.local"
+  // eram aceitos aqui e recusados no firmware (divergência = bypass).
+  if (host.endsWith(".local")) {
+    return host
+      .split(".")
+      .every((rotulo) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(rotulo));
+  }
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (m === null) return false;
   const parts = m.slice(1).map(Number);

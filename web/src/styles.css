@@ -3,12 +3,12 @@
 :root {
   --royal: #1e40d8;
   --royal-dark: #17309e;
-  --cyan: #0891b2;
+  --cyan: #0e7490; /* contraste AA com branco (axe 16/12) */
   --cyan-bright: #22d3ee;
   --bg: #eef2f7;
   --surface: #ffffff;
   --graphite: #334155;
-  --graphite-soft: #64748b;
+  --graphite-soft: #475569; /* contraste AA sobre --bg (axe 16/12) */
   --border: #cbd5e1;
   --danger: #dc2626;
   --danger-bg: #fef2f2;

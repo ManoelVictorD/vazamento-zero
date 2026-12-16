@@ -97,7 +97,7 @@ bool IsLocalUrl(const char* url) {
   // Userinfo (usuario@host ou usuario:senha@host) é recusado sempre:
   // era o contorno URL-com-userinfo
   for (const char* p = authority; p < authority_end; ++p) {
-    if (*p == '@') return false;
+    if (*p == '@' || *p == '%') return false;  // % na autoridade = parser diferencial
   }
   // Porta opcional: :1–65535, só dígitos.
   const char* host_end = authority_end;

@@ -44,7 +44,8 @@ jobs:
         run: |
           npm ci
           npm run typecheck
-          npm test
+          npm run test:coverage
+          npm run mutation
 
       - name: Setup Node.js 24.24.0 (web)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -321,6 +322,7 @@ jobs:
           done
           curl -fsS -o /dev/null http://127.0.0.1:4173/
           node scripts/console-check.mjs --url http://127.0.0.1:4173/
+          node scripts/a11y-check.mjs --url http://127.0.0.1:4173/
 
   zizmor:
     name: Zizmor (auditoria dos workflows)

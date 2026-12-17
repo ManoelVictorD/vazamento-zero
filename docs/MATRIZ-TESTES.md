@@ -14,8 +14,8 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Sistema | evidência | fluxo completo exercitado pela suíte + demo publicada |
 | E2E/UI | evidência | navegador real no CI (console silencioso A39/E2E) |
 | Acessibilidade | evidência | axe-core WCAG2.1 AA em web/scripts/a11y-check.mjs, job console (16/12) |
-| Visual/regressão | evidência | snapshot/screenshot na suíte |
-| Performance | evidência | orçamento/benchmark medido |
+| Visual/regressão | evidência | screenshot desktop+tablet+mobile em web/scripts/visual-qa-check.mjs (job console, 17/12) + a11y-check |
+| Performance | evidência | budget gzip medido de web/dist em web/scripts/performance-budget.mjs, reprova acima do ratchet (17/12: total ~11,8 kB gzip, limite 16 kB) |
 | Carga | evidência | teste de carga no repo |
 | Estresse | evidência | teste de carga no repo |
 | Soak | evidência | teste de carga no repo |
@@ -32,7 +32,7 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Snapshot | evidência | snapshots revisados na suíte |
 | Compatibilidade | evidência | matriz de versões no CI |
 | Dispositivo | evidência | bancada/Unity do firmware |
-| Responsivo | evidência | a11y-check em 1280px e 390px sem overflow horizontal (16/12) |
+| Responsivo | evidência | visual-qa-check em 1440/768/390px sem overflow horizontal + estados carregando/vazio/erro (17/12); a11y-check 1280/390 (16/12) |
 | Offline/PWA | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
 | Migração/dados | N/A | sem banco de dados persistente |
 | Backup/restore | N/A | sem dados persistentes do usuário para restaurar |
@@ -48,3 +48,5 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Firmware/HIL | GAP | GAP nomeado 15/12/2026: declaração anterior sem artefato/teste localizável — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte; GAP não é conformidade |
 
 Elevação 16/12/2026: Acessibilidade (axe), Mutação, Responsivo e Visual smoke fechados; coverage threshold 90% bloqueante (medido 97,7%); anti-SSRF firmware×simulador espelhado com família completa de contornos. GAPs restantes: Offline/PWA, i18n, Firmware/HIL (hardware físico — dono Pôti, prazo 2026-12-21).
+
+Auditoria quintupla 17/12/2026: performance budget medido (A86), QA visual 3 viewports com screenshot (A94) e estados carregando (skeleton)/vazio/erro exercitados (A95) fechados com ferramenta real no job console.

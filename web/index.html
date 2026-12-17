@@ -28,7 +28,16 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Estado carregando (A95): skeleton sem layout shift, substituido
+           pelo render() de main.ts; role=status anuncia a espera. -->
+      <div class="loading-skeleton" role="status" aria-busy="true" aria-label="Carregando o simulador">
+        <div class="skeleton-bar skeleton-hero"></div>
+        <div class="skeleton-bar"></div>
+        <div class="skeleton-bar skeleton-short"></div>
+        <p>Carregando o simulador…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

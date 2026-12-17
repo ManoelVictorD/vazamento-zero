@@ -323,6 +323,10 @@ jobs:
           curl -fsS -o /dev/null http://127.0.0.1:4173/
           node scripts/console-check.mjs --url http://127.0.0.1:4173/
           node scripts/a11y-check.mjs --url http://127.0.0.1:4173/
+          # QA visual 3 viewports + estados carregando/vazio/erro (A94/A95)
+          node scripts/visual-qa-check.mjs --url http://127.0.0.1:4173/ --out /tmp/vazamento-zero-visual-qa
+          # Performance budget medido sobre o dist (A86, ratchet)
+          node scripts/performance-budget.mjs
 
   zizmor:
     name: Zizmor (auditoria dos workflows)

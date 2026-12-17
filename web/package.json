@@ -23,7 +23,9 @@
     "lint": "eslint .",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -b --noEmit",
-    "a11y-check": "node scripts/a11y-check.mjs"
+    "a11y-check": "node scripts/a11y-check.mjs",
+    "visual-qa": "node scripts/visual-qa-check.mjs",
+    "performance-budget": "node scripts/performance-budget.mjs"
   },
   "type": "module",
   "version": "1.0.0"

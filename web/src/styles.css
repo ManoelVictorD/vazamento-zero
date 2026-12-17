@@ -328,3 +328,30 @@ section,article,.card,.cartao{border-radius:14px}
 button,.botao{border-radius:14px}
 header{border-bottom:4px solid #0369a1}
 table{display:block;max-width:100%;overflow-x:auto}
+
+/* Estado carregando (A95): skeleton com altura reservada, sem layout
+   shift quando o render substitui o conteudo. */
+.loading-skeleton {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 40px 16px;
+  min-height: 420px;
+  color: var(--graphite-soft);
+}
+.skeleton-bar {
+  height: 28px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--border) 25%, var(--surface) 50%, var(--border) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeleton-hero { height: 140px; }
+.skeleton-short { width: 55%; }
+@keyframes skeleton-pulse {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bar { animation: none; }
+}

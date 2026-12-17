@@ -8,7 +8,7 @@
 //   erro (error: bypass recusado com a valvula fechada manualmente)
 // Falha (exit 1) em qualquer violacao; exit 2 sem navegador.
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -16,8 +16,11 @@ import { chromium } from "playwright-core";
 const arg = (name, fallback) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback;
 const url = arg("--url", "http://127.0.0.1:4173/");
-const outDir = arg("--out", join(tmpdir(), "vazamento-zero-visual-qa"));
-mkdirSync(outDir, { recursive: true });
+// Diretorio temporario seguro (mkdtemp: nome aleatorio, modo 0700) —
+// caminho previsivel em tmpdir e o achado js/insecure-temporary-file.
+const outArg = arg("--out", null);
+const outDir = outArg ?? mkdtempSync(join(tmpdir(), "vazamento-zero-visual-qa-"));
+if (outArg) mkdirSync(outDir, { recursive: true });
 
 function findChrome() {
   if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;

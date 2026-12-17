@@ -5,7 +5,7 @@
 // (JS gzip 9.25 kB, CSS gzip 1.53 kB, HTML gzip 1.04 kB, total
 // ~11.8 kB) com margem de ~35%; so sobem com justificativa no PR,
 // nunca automaticamente. Meta registrada: total gzip <= 12 kB.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -19,21 +19,26 @@ export const PERFORMANCE_BUDGET = {
 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-if (!existsSync(dist)) {
-  console.error("ERRO: web/dist nao existe — rode `npm run build` antes do budget.");
-  process.exit(2);
-}
 
+// Sem check-then-use (js/file-system-race): o tipo vem do Dirent da
+// propria listagem e a leitura abre o arquivo direto; dist ausente
+// falha na listagem, sem existsSync/statSync antes de operar.
 function arquivos(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+  let entradas;
+  try {
+    entradas = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    console.error("ERRO: web/dist nao existe — rode `npm run build` antes do budget.");
+    process.exit(2);
+  }
+  return entradas.flatMap((e) => {
     const p = join(dir, e.name);
-    return e.isDirectory() ? arquivos(p) : [p];
+    return e.isDirectory() ? arquivos(p) : e.isFile() ? [p] : [];
   });
 }
 
 const medido = { js: 0, css: 0, html: 0, outros: 0 };
 for (const arquivo of arquivos(dist)) {
-  if (!statSync(arquivo).isFile()) continue;
   const gzip = gzipSync(readFileSync(arquivo), { level: 9 }).length;
   const tipo = arquivo.endsWith(".js") ? "js"
     : arquivo.endsWith(".css") ? "css"

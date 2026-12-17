@@ -1,7 +1,7 @@
 {
   "description": "Painel web + simulador do vazamento-zero (Vite + TypeScript, zero dependências de runtime, zero requisições externas).",
   "devDependencies": {
-    "@eslint/js": "^9.39.2",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.10.2",
     "axe-core": "4.14.1",
     "eslint": "^9.39.1",

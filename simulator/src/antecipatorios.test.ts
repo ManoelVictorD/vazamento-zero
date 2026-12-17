@@ -1,6 +1,6 @@
 // Testes antecipatórios (A109): metamórfico + combinatorial de vazão.
 import { describe, expect, it } from "vitest";
-import { flowRateLMin, litersToPulses, pulsesToLiters } from "./flow";
+import { flowRateLMin, litersToPulses, pulsesToLiters } from "./flow.js";
 
 describe("antecipatorios: metamorfico pulsos/litros", () => {
   it("roundtrip pulsos->litros->pulsos é estável (metamorfico)", () => {

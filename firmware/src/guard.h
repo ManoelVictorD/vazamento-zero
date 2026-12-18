@@ -20,6 +20,11 @@ namespace vazamentozero {
 // link-local (169.254/16 — metadados de nuvem) e porta inválida.
 bool IsLocalUrl(const char* url);
 
+// Host local (broker da bancada MQTT): localhost, *.local com rótulos
+// válidos ou IPv4 privado/loopback estrito — mesmo critério do
+// IsLocalUrl, sem esquema/porta. Nome público ou disfarçado reprova.
+bool IsLocalHost(const char* host);
+
 enum class MqttAction : uint8_t { kNone, kClose, kOpen, kBypass, kAbsence };
 
 struct MqttCommand {

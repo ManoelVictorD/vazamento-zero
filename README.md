@@ -132,10 +132,11 @@ Comandos MQTT (tópico `vazamento-zero/comando`):
 `{"action":"fechar"}`, `{"action":"abrir","confirm":true}`,
 `{"action":"bypass","minutes":60}`, `{"action":"ausencia","on":true}`.
 O parser é JSON estrito: abrir sem confirmação, campo extra ou lixo
-são recusados. O broker precisa de **usuário/senha** (sem credencial
-o firmware nem conecta); para broker fora da rede local, ative
-`MQTT_USE_TLS` + `MQTT_CA_CERT` em `secrets.h` (TLS real, porta
-8883 — sem CA ele recusa, nunca TLS inseguro).
+são recusados. MQTT no padrão seguro (ESP-09): **TLS 8883 com CA +
+usuário/senha por dispositivo** (`MQTT_USE_TLS` + `MQTT_CA_CERT` em
+`secrets.h` — sem CA ou sem credencial ele recusa, nunca TLS
+inseguro, nunca anônimo); texto claro 1883 só na bancada local
+explícita, sem credencial e sem subscribe de comando.
 
 ## Limites honestos
 

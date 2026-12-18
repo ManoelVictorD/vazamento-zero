@@ -61,8 +61,9 @@ Botão físico 3 s ─► confirmação de reabertura
   regra acumula separado (gotejo não vira fluxo contínuo) e a
   oscilação da janela de 10 s em torno do limiar miúdo não zera a
   contagem (tolerância de 25% + graça de 30 s).
-- **MQTT com credencial, TLS opcional real.** Sem usuário/senha o
-  firmware não conecta; `MQTT_USE_TLS` + CA para broker remoto.
+- **MQTT no padrão seguro (ESP-09).** TLS 8883 com CA + credencial por
+  dispositivo, fail-closed sem CA/credencial; bancada em claro
+  explícita sem credencial e sem subscribe de comando.
 - **Sem nuvem por desenho.** Privacidade de rotina e independência de
   serviço externo; integração é com a rede da casa (Home Assistant).
 - **Identidade visual própria** do painel: azul-royal + ciano +

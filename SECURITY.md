@@ -20,10 +20,10 @@ Resposta alvo: confirmação em até 7 dias.
 - **Reabertura exige confirmação:** botão físico por 3 s ou comando
   MQTT `{"action":"abrir","confirm":true}`. Comando sem confirmação é
   recusado no parser (simulador) e no firmware — defesa em profundidade.
-- **Rede só local:** MQTT pensado para broker na rede da casa
-  (Mosquitto/Home Assistant) e exige usuário/senha — sem credencial
-  o firmware nem conecta. Broker remoto só com TLS real
-  (`MQTT_USE_TLS` + `MQTT_CA_CERT`, porta 8883; sem CA, recusa).
+- **MQTT no padrão seguro (ESP-09):** TLS 8883 com CA + usuário/senha
+  por dispositivo (`MQTT_USE_TLS` + `MQTT_CA_CERT`; sem CA ou sem
+  credencial, recusa — fail-closed). Texto claro 1883 só na bancada
+  local explícita, sem credencial e sem subscribe de comando.
   Webhook só aceita endereço local validado por parse de host
   (192.168/16, 10/8, 172.16/12, localhost, .local) — URL pública,
   userinfo e link-local (169.254/16, metadados de nuvem) são

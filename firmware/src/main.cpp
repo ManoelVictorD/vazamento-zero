@@ -25,10 +25,11 @@
 //   hidráulica é trabalho de encanador — isto não o substitui, nem
 //   substitui seguro residencial.
 // - Nenhuma credencial no código: secrets.h (nunca commitado).
-// - MQTT exige usuário/senha do broker; TLS opcional real
-//   (MQTT_USE_TLS + MQTT_CA_CERT em secrets.h) para broker fora da
-//   rede local. Sem credencial, o firmware nem tenta conectar —
-//   quem está na LAN não publica comando de reabrir.
+// - MQTT no padrão seguro (ESP-09): TLS 8883 com CA + usuário/senha
+//   por dispositivo, fail-closed sem CA/credencial — quem está na LAN
+//   não fareja credencial nem publica comando de reabrir. Texto claro
+//   1883 só na bancada local explícita, sem credencial e sem subscribe
+//   de comando (a válvula nunca abre por bancada).
 // - Comando MQTT é JSON estrito (guard.cpp); abrir sem
 //   "confirm":true é recusado. Webhook só para endereço local
 //   validado por parse de host (guard.cpp), sem seguir redirect.
@@ -53,6 +54,7 @@
 #include "flow.h"
 #include "guard.h"
 #include "leak.h"
+#include "mqtt_guard.h"
 #include "valve.h"
 
 #if __has_include("secrets.h")
@@ -61,20 +63,26 @@
 #define WIFI_SSID ""
 #define WIFI_PASSWORD ""
 #define MQTT_BROKER "192.168.0.100"
-#define MQTT_PORT 1883
+#define MQTT_PORT 8883
 #define MQTT_USER ""
 #define MQTT_PASSWORD ""
-#define MQTT_USE_TLS 0
+#define MQTT_USE_TLS 1
 #define MQTT_CA_CERT ""
+#define MQTT_BENCH_PLAINTEXT_LOCAL 0
 #define ALERT_WEBHOOK_URL ""
 #define WEBHOOK_CA_CERT ""
 #define DEVICE_NAME "casa"
 #endif
+// secrets.h antigo: padrão SEGURO (TLS ligado); sem CA/credencial o
+// MQTT é recusado e a proteção local continua.
 #ifndef MQTT_USE_TLS
-#define MQTT_USE_TLS 0
+#define MQTT_USE_TLS 1
 #endif
 #ifndef MQTT_CA_CERT
 #define MQTT_CA_CERT ""
+#endif
+#ifndef MQTT_BENCH_PLAINTEXT_LOCAL
+#define MQTT_BENCH_PLAINTEXT_LOCAL 0
 #endif
 #ifndef WEBHOOK_CA_CERT
 #define WEBHOOK_CA_CERT ""
@@ -328,32 +336,36 @@ static void PollMqtt(unsigned long now) {
   if (WiFi.status() != WL_CONNECTED) return;
   if (now - last_mqtt_attempt_ms < kMqttRetryMs && last_mqtt_attempt_ms != 0) return;
   last_mqtt_attempt_ms = now;
-  // Credencial obrigatória: broker anônimo na LAN aceitaria comando
-  // de reabrir de qualquer dispositivo da rede.
-  if (MQTT_USER[0] == '\0' || MQTT_PASSWORD[0] == '\0') {
+  // Padrão seguro (ESP-09): TLS 8883 com CA + credencial, fail-closed.
+  // Bancada em claro explícita: broker local, sem credencial e SEM
+  // subscribe de comando — reabrir a válvula exige TLS autenticado.
+  const MqttTransport transport = MqttTransportDecision(
+      MQTT_USE_TLS != 0, MQTT_BENCH_PLAINTEXT_LOCAL != 0,
+      MQTT_CA_CERT[0] != '\0', MQTT_USER[0] != '\0',
+      MQTT_PASSWORD[0] != '\0', IsLocalHost(MQTT_BROKER), MQTT_PORT);
+  if (transport == MqttTransport::kRefused) {
     if (!mqtt_config_warned) {
-      Serial.println("MQTT sem usuario/senha em secrets.h: nao conecta (protecao local segue)");
+      Serial.println("MQTT recusado: padrao seguro e TLS 8883 com MQTT_CA_CERT e usuario/senha (protecao local segue)");
       mqtt_config_warned = true;
     }
     return;
   }
-#if MQTT_USE_TLS
-  if (MQTT_CA_CERT[0] == '\0') {
-    if (!mqtt_config_warned) {
-      Serial.println("MQTT_USE_TLS sem MQTT_CA_CERT: nao conecta (nunca TLS inseguro)");
-      mqtt_config_warned = true;
-    }
-    return;
-  }
-#endif
   mqtt_client.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt_client.setCallback(OnMqttMessage);
   mqtt_client.setSocketTimeout(2);
   char client_id[32];
   std::snprintf(client_id, sizeof(client_id), "vazamento-zero-%06X",
                 static_cast<unsigned int>(ESP.getEfuseMac() & 0xFFFFFF));
-  if (mqtt_client.connect(client_id, MQTT_USER, MQTT_PASSWORD)) {
-    mqtt_client.subscribe(kTopicCommand);
+  const bool connected =
+      transport == MqttTransport::kTls
+          ? mqtt_client.connect(client_id, MQTT_USER, MQTT_PASSWORD)
+          : mqtt_client.connect(client_id);  // bancada: sem credencial
+  if (connected) {
+    if (MqttCommandAllowed(transport)) {
+      mqtt_client.subscribe(kTopicCommand);
+    } else {
+      Serial.println("BANCADA MQTT em texto claro: sem comando (valvula nao abre por bancada)");
+    }
     Serial.println("MQTT conectado");
   }
 }
@@ -378,10 +390,11 @@ void setup() {
   pinMode(kPinLedRed, OUTPUT);
   pinMode(kPinButton, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(kPinFlow), OnFlowPulse, RISING);
-#if MQTT_USE_TLS
-  wifi_client_secure.setCACert(MQTT_CA_CERT);
-  mqtt_client.setClient(wifi_client_secure);
-#endif
+  if (MQTT_USE_TLS && !MQTT_BENCH_PLAINTEXT_LOCAL) {
+    wifi_client_secure.setCACert(MQTT_CA_CERT);
+    wifi_client_secure.setHandshakeTimeout(5);
+    mqtt_client.setClient(wifi_client_secure);
+  }
   last_second_ms = millis();
   PollWifi(millis());
   // Nasce FECHADA_MANUAL (valve.h): reboot nunca reabre sozinho,

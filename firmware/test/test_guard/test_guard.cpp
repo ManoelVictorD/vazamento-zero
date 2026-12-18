@@ -109,6 +109,22 @@ void test_mqtt_bypass_e_ausencia_estritos() {
   TEST_ASSERT_FALSE(Parse("{\"action\":\"ausencia\"}", &cmd));
 }
 
+void test_host_local_broker_bancada() {
+  // Broker da bancada MQTT: só host local estrito (ESP-09).
+  TEST_ASSERT_TRUE(IsLocalHost("192.168.0.100"));
+  TEST_ASSERT_TRUE(IsLocalHost("10.0.0.5"));
+  TEST_ASSERT_TRUE(IsLocalHost("172.16.0.1"));
+  TEST_ASSERT_TRUE(IsLocalHost("127.0.0.1"));
+  TEST_ASSERT_TRUE(IsLocalHost("localhost"));
+  TEST_ASSERT_TRUE(IsLocalHost("broker.local"));
+  TEST_ASSERT_FALSE(IsLocalHost("8.8.8.8"));
+  TEST_ASSERT_FALSE(IsLocalHost("172.32.0.1"));
+  TEST_ASSERT_FALSE(IsLocalHost("192.168.evil.example"));
+  TEST_ASSERT_FALSE(IsLocalHost("localhost.evil.example"));
+  TEST_ASSERT_FALSE(IsLocalHost("broker.example.com"));
+  TEST_ASSERT_FALSE(IsLocalHost(""));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_url_local_aceita_rede_da_casa);
@@ -116,5 +132,6 @@ int main(int, char**) {
   RUN_TEST(test_mqtt_comandos_validos);
   RUN_TEST(test_mqtt_recusa_substring_e_forjado);
   RUN_TEST(test_mqtt_bypass_e_ausencia_estritos);
+  RUN_TEST(test_host_local_broker_bancada);
   return UNITY_END();
 }

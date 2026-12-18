@@ -133,6 +133,24 @@ bool IsLocalUrl(const char* url) {
   return false;
 }
 
+bool IsLocalHost(const char* host) {
+  if (host == nullptr) return false;
+  const size_t len = std::strlen(host);
+  if (len == 0 || len > 253) return false;
+  const char* end = host + len;
+  if (EqualsLower(host, end, "localhost")) return true;
+  uint8_t octets[4] = {};
+  if (ParseIpv4(host, end, octets)) {
+    if (octets[0] == 10) return true;
+    if (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) return true;
+    if (octets[0] == 192 && octets[1] == 168) return true;
+    if (octets[0] == 127) return true;
+    return false;
+  }
+  if (EndsWithLower(host, end, ".local")) return ValidHostname(host, end);
+  return false;
+}
+
 namespace {
 
 // Parser JSON mínimo e estrito para o comando MQTT: objeto plano,

@@ -351,6 +351,10 @@ jobs:
 
   codeql:
     name: CodeQL (security-extended)
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [c-cpp, javascript-typescript, python]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -363,12 +367,13 @@ jobs:
       - name: Inicializar CodeQL (security-extended)
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
-          languages: javascript-typescript
+          languages: ${{ matrix.language }}
+          build-mode: none
           queries: security-extended
       - name: Analisar com CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
-          category: "/language:javascript-typescript"
+          category: "/language:${{ matrix.language }}"
 
   fuzz:
     name: Fuzzing (A46)

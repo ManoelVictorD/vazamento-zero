@@ -52,3 +52,17 @@ Cadeia referência→decisão→evidência: referência (arsenal 17/12 e
 baseline A92–A110) → decisão (acima, por tipo de projeto) →
 evidência (QA visual, axe, console zero, estados exercitados e CI
 verde no HEAD resultante deste fechamento; HEAD base c270fe8aea57196f860c2781ccb68ab90174ade9).
+
+## Auditoria 2026-12-19: CodeQL por linguagem e workflows ativos
+
+Classes novas da auditoria recorrente fechadas nesta passada:
+`wf-codeql-linguagens` e `gh-workflows-ativos`. O job CodeQL do CI virou
+matriz com todas as linguagens de código presentes no repo (`c-cpp`, `javascript-typescript`, `python`),
+`queries: security-extended` e `category: "/language:${{ matrix.language }}"`
+por linguagem; `build-mode: none` para `c-cpp`; nenhum workflow desativado na API. Nenhuma action nova: pins por SHA e
+`actions.lock` inalterados.
+
+| Auditor | Veredito | Evidência |
+|---|---|---|
+| AUD-06 back-end/API/segurança | PASSA | Matriz CodeQL cobre `c-cpp`, `javascript-typescript`, `python` com security-extended e category por linguagem; nenhum workflow desativado na API. |
+| AUD-09 cético | PASSA | Linguagens presentes conferidas pela árvore do repo contra a matriz declarada, sem linguagem fora da análise. |

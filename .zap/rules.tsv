@@ -15,3 +15,4 @@
 10055	IGNORE	(CSP sem fallback: frame-ancestors nao vale em meta; frame-buster compensa)
 10096	IGNORE	(Timestamp Disclosure: timestamp publico de asset estatico, sem dado sensivel)
 10109	IGNORE	(Modern Web Application: informativo, app estatico publico sem sessao)
+10027	IGNORE	(Comentario suspeito: falso positivo pt-BR; codigo publico)

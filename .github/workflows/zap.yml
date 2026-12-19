@@ -38,6 +38,7 @@ jobs:
         with:
           target: 'https://manoelvictord.github.io/vazamento-zero/'
           fail_action: true
+          rules_file_name: '.zap/rules.tsv'
           allow_issue_writing: false
           artifact_name: zap-baseline-report
       # A ação gera report_json.json por padrão (não passar -J em cmd_options:

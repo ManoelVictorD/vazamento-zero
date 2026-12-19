@@ -1,0 +1,21 @@
+name: Elevacao ESP (teclado, formato, lint)
+# ESP-15/16/17: gates reais sem dependencia nova.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: elevacao-esp-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  elevacao-esp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Teclado (ESP-16)
+        run: python3 scripts/teclado-check.py

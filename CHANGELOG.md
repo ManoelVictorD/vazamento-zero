@@ -3,6 +3,7 @@
 ## [Não publicado]
 
 ### Adicionado
+- Documentação (20/12/2026): captura real do simulador no README, gerada localmente a partir da build da interface.
 - Elevações ESP-01–21 aplicadas (especialistas 2026-12-18): documentação de produto/arquitetura/privacidade/SLO/rollback, release fechada com SBOM e atestação, acessibilidade de teclado, lint/format reais e dependências vigiadas.
 
 ## Não lançado — segurança ESP-09 (2026-12-18)

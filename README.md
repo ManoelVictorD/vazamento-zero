@@ -1,5 +1,10 @@
 # Vazamento Zero
 
+![Captura do simulador do Vazamento Zero: estado sem vazamento, válvula aberta, indicadores de vazão e consumo e escolha de cenário.](docs/captura-interface.png)
+
+Captura real da interface, gerada localmente em 20/12/2026 a partir do código deste repositório.
+
+
 > **A água corta sozinha antes de alagar.** Sensor de fluxo no registro
 > geral, detector que entende o comportamento do consumo e válvula
 > normalmente fechada que fecha no vazamento — mesmo sem internet.

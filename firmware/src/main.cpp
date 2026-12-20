@@ -100,6 +100,12 @@ static constexpr uint8_t kPinButton = 0;
 static constexpr const char* kTopicTelemetry = "vazamento-zero/telemetria";
 static constexpr const char* kTopicAlert = "vazamento-zero/alerta";
 static constexpr const char* kTopicCommand = "vazamento-zero/comando";
+static constexpr const char* kTopicStatus = "vazamento-zero/status";
+// QoS declarado (A127, ESP-09): will e subscribe de comando em QoS 1
+// (pelo menos uma vez); publish do PubSubClient é QoS 0 por limite da
+// biblioteca, compensado pela telemetria periódica retida.
+static constexpr uint8_t kMqttQosWill = 1;
+static constexpr uint8_t kMqttQosSubscribe = 1;
 static constexpr unsigned long kTelemetryIntervalMs = 60UL * 1000UL;
 static constexpr unsigned long kBuzzerRepeatMs = 30000UL;
 static constexpr unsigned long kButtonConfirmMs = 3000UL;
@@ -356,13 +362,18 @@ static void PollMqtt(unsigned long now) {
   char client_id[32];
   std::snprintf(client_id, sizeof(client_id), "vazamento-zero-%06X",
                 static_cast<unsigned int>(ESP.getEfuseMac() & 0xFFFFFF));
+  // LWT (A127, ESP-09): queda do aparelho vira "offline" retido no
+  // broker; ao conectar, "online" retido substitui.
   const bool connected =
       transport == MqttTransport::kTls
-          ? mqtt_client.connect(client_id, MQTT_USER, MQTT_PASSWORD)
-          : mqtt_client.connect(client_id);  // bancada: sem credencial
+          ? mqtt_client.connect(client_id, MQTT_USER, MQTT_PASSWORD,
+                                kTopicStatus, kMqttQosWill, true, "offline")
+          : mqtt_client.connect(client_id, kTopicStatus, kMqttQosWill,
+                                true, "offline");  // bancada: sem credencial
   if (connected) {
+    mqtt_client.publish(kTopicStatus, "online", true);
     if (MqttCommandAllowed(transport)) {
-      mqtt_client.subscribe(kTopicCommand);
+      mqtt_client.subscribe(kTopicCommand, kMqttQosSubscribe);
     } else {
       Serial.println("BANCADA MQTT em texto claro: sem comando (valvula nao abre por bancada)");
     }

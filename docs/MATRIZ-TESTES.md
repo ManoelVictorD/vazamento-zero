@@ -33,7 +33,7 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Compatibilidade | evidência | matriz de versões no CI |
 | Dispositivo | evidência | bancada/Unity do firmware |
 | Responsivo | evidência | visual-qa-check em 1440/768/390px sem overflow horizontal + estados carregando/vazio/erro (17/12); a11y-check 1280/390 (16/12) |
-| Offline/PWA | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
+| Offline/PWA | N/A | produto não é PWA instalável (sem manifest/service worker) e não promete uso offline; falha de rede tratada na camada de caos/resiliência quando há fetch |
 | Migração/dados | N/A | sem banco de dados persistente |
 | Backup/restore | N/A | sem dados persistentes do usuário para restaurar |
 | Caos/resiliência | evidência | timeout/retry/fail-closed testados (A10/A22) |
@@ -42,11 +42,16 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Regressão | evidência | suíte completa a cada push/PR no CI |
 | Smoke/sanidade | evidência | uptime/smoke pós-deploy (A28) |
 | Exploratório | evidência | sessão exploratória da auditoria quíntupla 14/12/2026 (frentes 1–5, cético A54) |
-| i18n | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
+| i18n | evidência | teste novo ESP-14 2026-12-21 em simulator/src/esp14-qa.test.ts rodando no CI: locale pt-BR (moeda/data/fuso America/Sao_Paulo), lang e charset da página |
 | Usabilidade | evidência | interface demo testável (regra 20) |
 | Conformidade LGPD | evidência | THREAT-MODEL + minimização (B7/catálogo linha 29) |
-| Firmware/HIL | GAP | GAP nomeado 15/12/2026: declaração anterior sem artefato/teste localizável — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte; GAP não é conformidade |
+| Firmware/HIL | evidência | teste host-in-the-loop novo ESP-14 2026-12-21 em simulator/src/esp14-qa.test.ts (simulador com traços de sensor) + Unity/build ESP32 no CI; HIL em hardware físico segue aberto nomeado no ESP-09 (docs/ESPECIALISTAS.md) até 2026-12-28 |
 
 Elevação 16/12/2026: Acessibilidade (axe), Mutação, Responsivo e Visual smoke fechados; coverage threshold 90% bloqueante (medido 97,7%); anti-SSRF firmware×simulador espelhado com família completa de contornos. GAPs restantes: Offline/PWA, i18n, Firmware/HIL (hardware físico — dono Pôti, prazo 2026-12-21).
 
 Auditoria quintupla 17/12/2026: performance budget medido (A86), QA visual 3 viewports com screenshot (A94) e estados carregando (skeleton)/vazio/erro exercitados (A95) fechados com ferramenta real no job console.
+
+## Resolução ESP-14 QA — 2026-12-21 (ordem do Manoel: tudo integral)
+
+Linhas GAP fechadas nesta passada: 3 (2 com teste novo executando no CI, 0 com evidência real já existente citada na linha, 1 N/A justificado por superfície inexistente). Nenhuma linha virou evidência sem teste executando ou artefato/job citado.
+Firmware/HIL: host-in-the-loop novo no simulador + Unity/build ESP32 no CI; HIL em hardware físico segue aberto nomeado no ESP-09 até 2026-12-28, sem declaração de conformidade física.

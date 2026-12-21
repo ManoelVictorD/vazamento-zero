@@ -16,7 +16,7 @@ critério seria NÃO PASSA do próprio especialista.
 | ESP-06 dados/BI | PASSA — método/critério/evidência na seção abaixo |
 | ESP-07 mobile | N/A — web responsiva, sem app mobile (superfície inexistente nomeada) |
 | ESP-08 desktop | N/A — sem desktop (superfície inexistente nomeada) |
-| ESP-09 IoT/embarcado | PASSA — método/critério/evidência na seção abaixo |
+| ESP-09 IoT/embarcado | PARCIAL — método/critério/evidência na seção abaixo |
 | ESP-10 cloud/DevOps/SRE | PASSA — método/critério/evidência na seção abaixo |
 | ESP-11 segurança ofensiva | PASSA — método/critério/evidência na seção abaixo |
 | ESP-12 defensiva/AppSec | PASSA — método/critério/evidência na seção abaixo |
@@ -131,3 +131,7 @@ Abertos nomeados, sem fingir bancada que nao existe:
   liberando comando ou segredo somente apos a atestacao.
 - HIL e bancada real: aberto. Os testes desta passada sao de host
   (Unity nativo no CI); nenhum aparelho fisico foi exercitado.
+
+## Correção de rótulo em 2026-12-21 (verificação cética independente)
+
+O veredito ESP-09 sai de PASSA para PARCIAL. Aplicados e testados em host: watchdog, LWT onde há MQTT, lógica de anti-rollback (hoje só detecção e registro na partida, sem recusar a instalação) e protocolo de atestação de software (sem verificador em produção liberando comando ou segredo). Abertos de núcleo nomeados: OTA assinado A/B com verificação no aparelho, secure boot em hardware (eFuse e flash encryption em aparelho real), raiz de atestação em hardware onde aplicável (elemento seguro ou eFuse com chave não extraível) e HIL/bancada real com aparelho físico exercitado. Dono: passadas ESP-09 dos especialistas; prazo de revisão: 2026-12-28, com o que depender de aparelho físico reavaliado e registrado nessa data. Nenhum código foi alterado nesta correção, só o rótulo honesto.

@@ -183,4 +183,32 @@ class VerificadorAtestacao {
   bool tem_nonce_ = false;
 };
 
+// Medicao completa de atestacao (resolucao integral 2026-12-21):
+// repo, sequencia, configuracao, particao ativa (ota_0/ota_1) e
+// SHA-256 da imagem ativa. Trocar de particao ou de imagem muda a
+// medicao e exige nova atestacao. Mesmo formato byte a byte do
+// verificador em producao (tools/verificador_atestacao.py).
+inline void MedirFirmwareCompleta(const char* repo, uint32_t sequencia,
+                                  const char* configuracao,
+                                  const char* particao,
+                                  const uint8_t hash_imagem[32],
+                                  uint8_t medicao[32]) {
+  detalhe_esp09::Sha256 s;
+  const char* sep = "|";
+  s.Atualizar(reinterpret_cast<const uint8_t*>(repo), std::strlen(repo));
+  s.Atualizar(reinterpret_cast<const uint8_t*>(sep), 1);
+  uint8_t seq[4] = {uint8_t(sequencia >> 24), uint8_t(sequencia >> 16),
+                    uint8_t(sequencia >> 8), uint8_t(sequencia)};
+  s.Atualizar(seq, 4);
+  s.Atualizar(reinterpret_cast<const uint8_t*>(sep), 1);
+  s.Atualizar(reinterpret_cast<const uint8_t*>(configuracao),
+              std::strlen(configuracao));
+  s.Atualizar(reinterpret_cast<const uint8_t*>(sep), 1);
+  s.Atualizar(reinterpret_cast<const uint8_t*>(particao),
+              std::strlen(particao));
+  s.Atualizar(reinterpret_cast<const uint8_t*>(sep), 1);
+  s.Atualizar(hash_imagem, 32);
+  s.Finalizar(medicao);
+}
+
 }  // namespace vazamentozero

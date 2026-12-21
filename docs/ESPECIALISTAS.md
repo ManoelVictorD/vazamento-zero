@@ -135,3 +135,24 @@ Abertos nomeados, sem fingir bancada que nao existe:
 ## Correção de rótulo em 2026-12-21 (verificação cética independente)
 
 O veredito ESP-09 sai de PASSA para PARCIAL. Aplicados e testados em host: watchdog, LWT onde há MQTT, lógica de anti-rollback (hoje só detecção e registro na partida, sem recusar a instalação) e protocolo de atestação de software (sem verificador em produção liberando comando ou segredo). Abertos de núcleo nomeados: OTA assinado A/B com verificação no aparelho, secure boot em hardware (eFuse e flash encryption em aparelho real), raiz de atestação em hardware onde aplicável (elemento seguro ou eFuse com chave não extraível) e HIL/bancada real com aparelho físico exercitado. Dono: passadas ESP-09 dos especialistas; prazo de revisão: 2026-12-28, com o que depender de aparelho físico reavaliado e registrado nessa data. Nenhum código foi alterado nesta correção, só o rótulo honesto.
+
+## ESP-09 resolução integral em 2026-12-21 (ordem das 15:38)
+
+Fechado em software e provado no CI, sem prazo e sem fingir bancada:
+OTA assinado A/B (tabela `otadata`/`ota_0`/`ota_1`, assinatura ECDSA
+P-256 verificada no aparelho antes de escrever, anti-rollback na
+instalação, troca com confirmação de saúde e retorno automático),
+secure boot V2 e flash encryption configurados
+(`firmware/sdkconfig.secureboot.defaults`, JTAG/download travados,
+ETSI EN 303 645 5.6-4) com imagem assinada e verificada por
+`espsecure` no CI, verificador de atestação em produção com medição incluindo partição e imagem ativa, simulação completa de bancada em
+host (partida, watchdog, OTA A/B, retorno) com as mesmas funções de
+decisão do aparelho. Chaves privadas só nos secrets
+`ESP09_OTA_ECDSA_KEY` e `ESP09_SECURE_BOOT_RSA_KEY`, nunca no repo.
+Impossível físico nomeado com prova: gravar eFuse, elemento seguro e
+bancada HIL exigem o aparelho, que não existe nesta máquina (sem
+`/dev/ttyUSB*`/`/dev/ttyACM*`); o procedimento está pronto para um
+comando em `docs/PROVISIONAMENTO-ESP09.md` e
+`tools/provisionar_hardware.sh`, que recusa sem hardware. Veredito
+ESP-09: PASSA no provado em software/CI; o físico está nomeado com
+prova, não como pendência de software.

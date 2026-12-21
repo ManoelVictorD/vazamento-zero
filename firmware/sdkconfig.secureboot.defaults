@@ -1,0 +1,38 @@
+# ESP-09 resolucao integral: configuracao completa de secure boot,
+# flash encryption e interfaces de depuracao travadas para build
+# ESP-IDF. O env Arduino do PlatformIO usa bibliotecas pre-compiladas
+# e nao aceita estas opcoes; o build assinado e provado no CI com
+# espsecure sobre o firmware.bin, e este arquivo e a configuracao do
+# build IDF de producao (procedimento em
+# docs/PROVISIONAMENTO-ESP09.md). A chave de assinatura fica fora do
+# repositorio (secret ESP09_SECURE_BOOT_RSA_KEY / arquivo local).
+#
+# Secure Boot V2 (RSA-3072), imagem so parte assinada:
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="secure_boot_signing_key.pem"
+CONFIG_SECURE_BOOT_V2_RSA_ENABLED=y
+# Retorno automatico se a imagem nova nao confirmar saude, e
+# anti-rollback por versao segura na instalacao/partida:
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y
+CONFIG_BOOTLOADER_APP_SECURE_VERSION=2
+# Flash encryption em modo release (chave em eFuse, UART de download
+# sem leitura em claro):
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y
+CONFIG_SECURE_FLASH_UART_BOOTLOADER_ALLOW_ENC=y
+CONFIG_SECURE_FLASH_UART_BOOTLOADER_ALLOW_DEC=n
+# ETSI EN 303 645 5.6-4: interfaces de depuracao nao acessiveis.
+# JTAG/SWD travado por eFuse no provisionamento (JTAG_DISABLE) e
+# console ROM/download desligados aqui:
+CONFIG_SECURE_DISABLE_ROM_DL_MODE=y
+CONFIG_ESP_CONSOLE_UART_NONE=y
+CONFIG_ESP32_DISABLE_BASIC_ROM_CONSOLE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+# Particoes A/B do OTA assinado:
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_ota_ab.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

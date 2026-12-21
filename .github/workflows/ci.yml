@@ -206,6 +206,21 @@ jobs:
       - name: Build do firmware ESP32
         working-directory: firmware
         run: pio run -e esp32dev
+      - name: Ferramentas ESP-09 (assinatura OTA e verificador de atestacao)
+        run: python3 -m unittest discover -s tools -p 'test_*.py' -v
+      - name: OTA assinado A/B (assina e verifica o firmware do build)
+        env:
+          ESP09_OTA_ECDSA_KEY: ${{ secrets.ESP09_OTA_ECDSA_KEY }}
+        run: >-
+          python3 tools/assinar_ota.py ci
+          --imagem firmware/.pio/build/esp32dev/firmware.bin
+          --sequencia 2
+      - name: Secure boot V2 (espsecure assina e verifica)
+        env:
+          ESP09_SECURE_BOOT_RSA_KEY: ${{ secrets.ESP09_SECURE_BOOT_RSA_KEY }}
+        run: |
+          pipx install esptool==4.8.1
+          bash tools/ci_secureboot.sh firmware/.pio/build/esp32dev/firmware.bin
 
   dependency-review:
     name: Dependency review (PRs)

@@ -151,3 +151,20 @@ posterior no HEAD vigente.
 
 - Sem OTA: correção de firmware exige USB físico (superfície OTA inexistente; procedimento é acesso físico ao aparelho).
 - Credencial MQTT única por dispositivo: cada aparelho deve ter usuário/senha próprios no broker; reuso entre aparelhos é proibido operacionalmente e deve ser revogado no broker se detectado.
+
+## TruffleHog histórico (auditoria quíntupla 21/12/2026, frente E4)
+
+O schedule de segunda (run `50790960574`, HEAD `43f96288`) reprovou com
+**verified=0, unverified=2** (detector URI): placeholders históricos
+das fixtures do simulador (`simulator/src/profundidade.test.ts` e
+`simulator/src/telemetry.test.ts`, IPs locais de exemplo), nenhum
+segredo ativo, literais já fora do HEAD desde `30ea978`. Correção no
+padrão da frota (docs-responde, 20/12): exclusão cirúrgica só desses
+dois arquivos em `.trufflehog-exclude.txt` (`--exclude-paths`,
+`verified,unknown` segue bloqueante no restante, sem
+`--exclude-detectors`, sem `continue-on-error`), regressão nomeada
+`simulator/src/sem-uri-userinfo-literal.test.ts` barrando o literal no
+HEAD e Gitleaks seguindo cobrindo o repositório inteiro sem allowlist.
+O residual continua sendo o histórico: apagá-lo exige reescrita de
+histórico público, decisão nomeada do Manoel; até lá o estado é a
+exclusão cirúrgica registrada, não conformidade por ressalva.

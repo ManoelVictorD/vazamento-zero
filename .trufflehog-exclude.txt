@@ -1,0 +1,14 @@
+# Exclusão cirúrgica do TruffleHog (baseline A42) — 21/12/2026.
+# O scan agendado de histórico completo (run 50790960574, schedule)
+# achou 2 URI placeholder com userinfo (verified=0, unverified=2,
+# detector URI): fixtures históricas do simulador com IP de rede
+# local de exemplo (192.168.1.10 e 192.168.0.10), nenhum segredo
+# real, literais já fora do HEAD desde 30ea978 (montados em pedaços).
+# Reescrever o histórico público é decisão nomeada do Manoel, nunca
+# enfraquecer o detector.
+# Só estes dois arquivos saem do TruffleHog; o Gitleaks segue cobrindo
+# o repositório inteiro (histórico completo, sem allowlist), e o HEAD
+# não tem o literal (regressão
+# simulator/src/sem-uri-userinfo-literal.test.ts).
+simulator/src/profundidade\.test\.ts
+simulator/src/telemetry\.test\.ts

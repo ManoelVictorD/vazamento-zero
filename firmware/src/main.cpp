@@ -42,6 +42,9 @@
 //   Buzzer -> GPIO 25 | LED verde -> GPIO 2 | LED vermelho -> GPIO 4
 //   Botão reabrir/confirmar -> GPIO 0 (pressionar 3 s)
 #include <Arduino.h>
+#include <esp_task_wdt.h>
+#include <Preferences.h>
+#include "esp09_guard.h"
 #include <HTTPClient.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
@@ -390,7 +393,50 @@ static uint16_t MinuteOfDay() {
   return static_cast<uint16_t>((millis() / 60000UL) % (24UL * 60UL));
 }
 
+// ESP-09 (2026-12-21): sequencia monotonica de versao persistida em
+// NVS (anti-rollback). Downgrade detectado na partida fica registrado
+// e sinalizado; a recusa na instalacao exige OTA assinado A/B e
+// secure boot em hardware, aberto nomeado em docs/ESPECIALISTAS.md.
+// O alerta local nunca e desligado por isto: aparelho de seguranca
+// mudo e pior que aparelho em versao antiga sinalizada.
+static constexpr uint32_t kFirmwareSeqEsp09 = 1;
+static bool g_downgrade_detectado_esp09 = false;
+static uint8_t g_medicao_esp09[32] = {};
+static void VerificarAntiRollbackEsp09() {
+  Preferences prefs_esp09;
+  prefs_esp09.begin("esp09", false);
+  const uint32_t persistida = prefs_esp09.getUInt("fw_seq", 0);
+  if (vazamentozero::DecidirVersao(kFirmwareSeqEsp09, persistida) ==
+      vazamentozero::DecisaoVersao::kDowngradeRecusado) {
+    g_downgrade_detectado_esp09 = true;
+    Serial.println("ESP-09: downgrade recusado, sequencia persistida maior");
+  } else if (kFirmwareSeqEsp09 > persistida) {
+    prefs_esp09.putUInt("fw_seq", vazamentozero::SequenciaPersistidaApos(
+                                     kFirmwareSeqEsp09, persistida));
+  }
+  prefs_esp09.end();
+  Serial.printf("ESP-09: sequencia %u, downgrade detectado: %s\n",
+                static_cast<unsigned>(kFirmwareSeqEsp09),
+                g_downgrade_detectado_esp09 ? "sim" : "nao");
+  vazamentozero::MedirFirmware("vazamento-zero", kFirmwareSeqEsp09, "producao",
+                        g_medicao_esp09);
+  Serial.printf("ESP-09: medicao %02x%02x%02x%02x\n", g_medicao_esp09[0],
+                g_medicao_esp09[1], g_medicao_esp09[2], g_medicao_esp09[3]);
+}
+
 void setup() {
+  // Watchdog de tarefa (ESP-09): loop travado por mais de 30 s
+  // reinicia o aparelho em vez de congelar o alerta local.
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  esp_task_wdt_config_t wdt_cfg_esp09 = {.timeout_ms = 30000,
+                                         .idle_core_mask = 0,
+                                         .trigger_panic = true};
+  esp_task_wdt_init(&wdt_cfg_esp09);
+#else
+  esp_task_wdt_init(30, true);
+#endif
+  esp_task_wdt_add(nullptr);
+  VerificarAntiRollbackEsp09();
   Serial.begin(115200);
   // Fail-safe no boot: válvula fechada até confirmação humana.
   pinMode(kPinValveMosfet, OUTPUT);
@@ -419,6 +465,7 @@ void setup() {
 }
 
 void loop() {
+  esp_task_wdt_reset();
   const unsigned long now = millis();
   ProcessBuzzer(now);
 

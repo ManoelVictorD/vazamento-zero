@@ -42,6 +42,8 @@ jobs:
           cache: npm
           cache-dependency-path: simulator/package-lock.json
 
+      - name: Lint de design (A160, tokens)
+        run: node scripts/design-lint.mjs
       - name: Simulador — instalar, typecheck, testes
         working-directory: simulator
         run: |

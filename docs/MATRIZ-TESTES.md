@@ -47,6 +47,10 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Conformidade LGPD | evidência | THREAT-MODEL + minimização (B7/catálogo linha 29) |
 | Firmware/HIL | evidência | teste host-in-the-loop novo ESP-14 2026-12-21 em simulator/src/esp14-qa.test.ts (simulador com traços de sensor) + Unity/build ESP32 no CI; HIL em hardware físico segue aberto nomeado no ESP-09 (docs/ESPECIALISTAS.md) até 2026-12-28 |
 
+GAPs abertos nesta data: nenhum (resolução ESP-14 2026-12-21; ver seção abaixo).
+
+## Elevação (16/12/2026)
+
 Elevação 16/12/2026: Acessibilidade (axe), Mutação, Responsivo e Visual smoke fechados; coverage threshold 90% bloqueante (medido 97,7%); anti-SSRF firmware×simulador espelhado com família completa de contornos. GAPs restantes: Offline/PWA, i18n, Firmware/HIL (hardware físico — dono Pôti, prazo 2026-12-21).
 
 Auditoria quintupla 17/12/2026: performance budget medido (A86), QA visual 3 viewports com screenshot (A94) e estados carregando (skeleton)/vazio/erro exercitados (A95) fechados com ferramenta real no job console.
@@ -55,3 +59,13 @@ Auditoria quintupla 17/12/2026: performance budget medido (A86), QA visual 3 vie
 
 Linhas GAP fechadas nesta passada: 3 (2 com teste novo executando no CI, 0 com evidência real já existente citada na linha, 1 N/A justificado por superfície inexistente). Nenhuma linha virou evidência sem teste executando ou artefato/job citado.
 Firmware/HIL: host-in-the-loop novo no simulador + Unity/build ESP32 no CI; HIL em hardware físico segue aberto nomeado no ESP-09 até 2026-12-28, sem declaração de conformidade física.
+
+## Reconciliação ESP-14, 2026-12-23 (frente B)
+
+A declaração de nenhum GAP aberto, que faltava antes do histórico
+datado, foi inserida acima da elevação de 16/12/2026. Offline/PWA
+consta como N/A justificado na tabela, i18n e Firmware/HIL com
+teste host-in-the-loop em simulator/src/esp14-qa.test.ts e
+Unity/build ESP32 no CI. Nesta passada entraram ainda o bloco de
+cores forçadas no painel, o RUNBOOK de operação e o gate
+executável simulator/src/esp16-esp20.test.ts, rodando no CI.

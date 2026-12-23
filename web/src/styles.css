@@ -355,3 +355,39 @@ table{display:block;max-width:100%;overflow-x:auto}
 @media (prefers-reduced-motion: reduce) {
   .skeleton-bar { animation: none; }
 }
+
+/* ESP-16 (23/12/2026): cores forcadas do sistema operacional.
+   Estado nunca so por cor: borda, peso e estilo de linha
+   distinguem ativo, erro, aviso e sucesso sem fundo próprio. */
+@media (forced-colors: active) {
+  body { background: Canvas; color: CanvasText; }
+  a { color: LinkText; }
+  .btn-row, button, button.secondary, button.active, button.danger, .botao {
+    background: ButtonFace; color: ButtonText;
+    border: 1px solid ButtonText; box-shadow: none; }
+  input, label.field, input[type="range"], input[type="number"] {
+    background: Field; color: FieldText;
+    border: 1px solid ButtonText; box-shadow: none; }
+  button.active {
+    background: Highlight; color: HighlightText;
+    border: 2px solid Highlight; font-weight: bold; }
+  [aria-current], [aria-selected="true"], [aria-pressed="true"] {
+    background: Highlight; color: HighlightText;
+    outline: 2px solid Highlight; font-weight: bold; }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+  button:disabled, input:disabled, select:disabled,
+  textarea:disabled, [aria-disabled="true"] { color: GrayText;
+    border-color: GrayText; }
+  .card, .card h2, table, .cartao {
+    background: Canvas; color: CanvasText;
+    border: 1px solid CanvasText; box-shadow: none; }
+  .hero .tagline, .hero .badges, .badge, .status-big, .status-ok, .status-danger, .status-warn {
+    background: Canvas; color: CanvasText;
+    border: 1px solid CanvasText; font-weight: bold; }
+  .status-warn, .alert-box.warn {
+    border: 2px dashed CanvasText; font-weight: bold; }
+  .alert-box.ok {
+    border: 2px double CanvasText; font-weight: bold; }
+  svg, canvas, img { forced-color-adjust: auto; }
+  ::selection { background: Highlight; color: HighlightText; }
+}

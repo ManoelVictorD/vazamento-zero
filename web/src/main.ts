@@ -130,7 +130,7 @@ function chartSvg(): SVGSVGElement {
     const night = hour >= 2 && hour < 5;
     rect.setAttribute("fill", night && liters > 1 ? "#dc2626" : hour % 2 === 0 ? "#1e40d8" : "#22d3ee");
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-    title.textContent = `${String(hour).padStart(2, "0")}:00 — ${Math.round(liters)} L`;
+    title.textContent = `${String(hour).padStart(2, "0")}:00, ${Math.round(liters)} L`;
     rect.append(title);
     svg.append(rect);
     if (hour % 3 === 0) {
@@ -168,7 +168,7 @@ function render(): void {
     el("h1", "Vazamento Zero"),
     el(
       "p",
-      "A água corta sozinha antes de alagar: sensor de fluxo no registro geral, detector que entende o comportamento do consumo e válvula normalmente fechada que fecha no vazamento — mesmo sem internet.",
+      "A água corta sozinha antes de alagar: sensor de fluxo no registro geral, detector que entende o comportamento do consumo e válvula normalmente fechada que fecha no vazamento, mesmo sem internet.",
       "tagline",
     ),
   );
@@ -206,7 +206,7 @@ function render(): void {
     kpi("Consumo de hoje", formatLiters(today), `total ${formatLiters(engine.history.totalLiters)}`),
     kpi("Custo estimado", formatBRL(engine.history.costBRL(tariff)), `tarifa de exemplo ${formatBRL(tariff)}/m³`),
     kpi(
-      "Madrugada (02–05h)",
+      "Madrugada (02 a 05h)",
       formatLiters(engine.history.nightLitersTotal),
       "onde o microvazamento aparece",
     ),
@@ -217,7 +217,7 @@ function render(): void {
 
   // --- cenário + tempo ---
   const simCard = el("section", undefined, "card");
-  simCard.append(el("h2", "Simulador — escolha o cenário"));
+  simCard.append(el("h2", "Simulador, escolha o cenário"));
   const scenarioRow = el("div", undefined, "btn-row");
   for (const s of SCENARIOS) {
     const btn = el("button", s.label, s.key === scenarioKey ? "active" : "secondary");
@@ -327,7 +327,7 @@ function render(): void {
     notice = "Válvula fechada manualmente. Reabra só depois de conferir a casa.";
     render();
   });
-  const reopenBtn = el("button", "Conferi a casa — reabrir");
+  const reopenBtn = el("button", "Conferi a casa, reabrir");
   reopenBtn.type = "button";
   reopenBtn.dataset.focusKey = "reabrir";
   reopenBtn.addEventListener("click", () => {
@@ -390,7 +390,7 @@ function render(): void {
     chartSvg(),
     el(
       "p",
-      "Barras vermelhas de madrugada (02–05h) com consumo são o sinal clássico de microvazamento: ninguém usa água dormindo.",
+      "Barras vermelhas de madrugada (02 a 05h) com consumo são o sinal clássico de microvazamento: ninguém usa água dormindo.",
       "muted",
     ),
   );
@@ -402,7 +402,7 @@ function render(): void {
   const list = el("ul", undefined, "log");
   const events = [...engine.events].reverse().slice(0, 40);
   if (events.length === 0) {
-    list.append(el("li", "Nenhum evento ainda — avance o tempo."));
+    list.append(el("li", "Nenhum evento ainda, avance o tempo."));
   }
   for (const ev of events) {
     const li = el("li", undefined, ev.kind);
@@ -439,7 +439,7 @@ function render(): void {
     table,
     el(
       "p",
-      "* Com a tarifa de exemplo acima — ajuste para a sua concessionária. Fora o dano: piso, móvel e vizinho de baixo não entram nessa conta.",
+      "* Com a tarifa de exemplo acima, ajuste para a sua concessionária. Fora o dano: piso, móvel e vizinho de baixo não entram nessa conta.",
       "muted",
     ),
   );
@@ -451,10 +451,10 @@ function render(): void {
   const rules = el("ul");
   for (const text of [
     "Rompimento (≥ 12 L/min por 3 min), fluxo contínuo (≥ 0,5 L/min por 30 min) e fluxo com a casa vazia cortam a água automaticamente.",
-    "Microvazamento noturno e gotejamento alertam sem cortar — não deixar a casa sem água por um gotejo.",
+    "Microvazamento noturno e gotejamento alertam sem cortar, não deixar a casa sem água por um gotejo.",
     "Uso legítimo longo (irrigação, encher caixa) usa bypass temporário que expira sozinho.",
     "Não substitui encanador, registro manual nem seguro residencial. Sensor mede depois do registro: vazamento antes dele não é visto.",
-    "Materiais estimados em ~R$ 84 (pesquisa de 11/12/2026, estimativa — não é preço garantido). Lista e fiação no README do repositório.",
+    "Materiais estimados em ~R$ 84 (pesquisa de 11/12/2026, estimativa, não é preço garantido). Lista e fiação no README do repositório.",
   ]) {
     rules.append(el("li", text));
   }
@@ -469,7 +469,7 @@ function render(): void {
   wrap.append(
     el(
       "footer",
-      "Vazamento Zero — projeto aberto (MIT). A detecção e o corte rodam no ESP32, na sua rede local: nenhum dado sai da casa sem você configurar MQTT/webhook locais.",
+      "Vazamento Zero, projeto aberto (MIT). A detecção e o corte rodam no ESP32, na sua rede local: nenhum dado sai da casa sem você configurar MQTT/webhook locais.",
     ),
   );
   app.append(wrap);

@@ -13,3 +13,13 @@
   usuário configurar explicitamente.
 - **Direitos:** apagar os dados locais do navegador encerra o
   tratamento local; dúvidas pelo canal do SECURITY.md.
+
+## Dano por tratamento de dado pessoal (LGPD, art. 42), 2027-01-01
+
+A telemetria de consumo da casa pode revelar rotina de quem mora, por
+isso o mapa completo de responsabilidade por operação está em
+docs/RESPONSABILIDADE-DANO-ART42.md: morador controlador, quem opera
+broker e instalador como operadores conforme a instrução, solidariedade
+e regresso declarados, canal de atendimento a dano com prazo e prova
+do tratamento preservada. Este ponteiro é o artefato do ESP-13 nesta
+passada.

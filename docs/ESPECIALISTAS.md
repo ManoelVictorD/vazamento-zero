@@ -156,3 +156,19 @@ comando em `docs/PROVISIONAMENTO-ESP09.md` e
 `tools/provisionar_hardware.sh`, que recusa sem hardware. Veredito
 ESP-09: PASSA no provado em software/CI; o físico está nomeado com
 prova, não como pendência de software.
+
+## Passada ESP-08 a ESP-14 de 2027-01-01 (A204)
+
+Passada de 2027-01-01, base 2034e26c767d, sobre o sensor de fluxo e válvula normalmente fechada no registro geral, com decisão local no ESP32 e alerta por MQTT. É o único dos dez com aparelho de verdade, e isso muda três vereditos.
+
+| Disciplina | Veredito | Evidência |
+| --- | --- | --- |
+| ESP-08 desktop | N/A | sem janela desktop; interface é simulador web e firmware, busca de webview só em lint |
+| ESP-09 IoT | PASSA | docs/PRIVILEGIO-MINIMO-DISPOSITIVO.md, ETSI 5.6-7 por componente do ESP32 |
+| ESP-10 cloud e SRE | PASSA | ensaio DiRT de bancada e casa em docs/SLO.md, com parada imediata nomeada |
+| ESP-11 ofensiva | N/A | sem conta de pessoa; credencial MQTT é do dispositivo, sem login de titular para bloquear |
+| ESP-12 defensiva e AppSec | PASSA | docs/REVISAO-DESENHO-SEGURANCA.md, PW.2 sobre corte local e reabertura confirmada |
+| ESP-13 privacidade e LGPD | PASSA | docs/RESPONSABILIDADE-DANO-ART42.md, mapa por operação da telemetria da casa |
+| ESP-14 QA | PASSA | teste de ramificações da válvula no simulador, espelho do firmware |
+
+Decisão exercitada no ESP-14: ValveController.onLeak e reopen em simulator/src/valve.ts, espelho da máquina de estados do firmware. Cobertura de ramificações mede alcance do teste, nunca prova de correção nem de requisito presente; ramificação não exercitada desta decisão: nenhuma conhecida após a passada.
